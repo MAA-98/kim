@@ -10,8 +10,6 @@
     "strict": true,
     "skipLibCheck": true,
 
-    "allowImportingTsExtensions": true,
-    "rewriteRelativeImportExtensions": true,
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "erasableSyntaxOnly": true,

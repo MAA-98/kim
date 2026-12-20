@@ -12,7 +12,10 @@
  */
 import { createServer } from 'node:http'
 
-import { prepareKimSocketDirectory } from './local-transport/socket.ts'
+import {NewChatWindowCommandSchema, NewProvidersWindowCommandSchema} from '../../domain/command.js'
+import { readJsonBody } from './read-json-body.js'
+import { prepareKimSocketDirectory } from './local-transport/socket.js'
+import type {CommandExecutor} from "../../application/execute-command.js";
 
 /**
  * Starts Kim's local HTTP server on the supplied Unix-domain socket.
@@ -28,12 +31,71 @@ import { prepareKimSocketDirectory } from './local-transport/socket.ts'
  * listening, SIGINT and SIGTERM initiate shutdown.
  *
  * @param socketPath - Absolute path on which the server will listen.
+ *
  * @throws If directory preparation or listener setup fails synchronously.
  */
-export function startUnsecuredSocketServer(socketPath: string) {
+export function startUnsecuredSocketServer(
+    socketPath: string,
+    commandExecutor: CommandExecutor,
+) {
     prepareKimSocketDirectory(socketPath)
 
     const server = createServer((request, response) => {
+        const commandSchema =
+            request.url === '/commands/new-chat-window'
+                ? NewChatWindowCommandSchema
+                : request.url === '/commands/new-providers-window'
+                    ? NewProvidersWindowCommandSchema
+                    : undefined
+
+        if (request.method === 'POST' && commandSchema) {
+            void (async () => {
+                const contentType = request.headers['content-type']
+                    ?.split(';', 1)[0]
+                    ?.trim()
+                    .toLowerCase()
+
+                if (contentType !== 'application/json') {
+                    response.writeHead(415, { Connection: 'close' })
+                    response.end()
+                    return
+                }
+
+                const body = await readJsonBody(request)
+
+                if (!body.ok) {
+                    response.writeHead(
+                        body.status,
+                        body.status === 413 ? { Connection: 'close' } : {},
+                    )
+                    response.end()
+                    return
+                }
+
+                const result = commandSchema.safeParse(body.value)
+
+                if (!result.success) {
+                    response.writeHead(400)
+                    response.end()
+                    return
+                }
+
+                await commandExecutor(result.data)
+
+                response.writeHead(202)
+                response.end()
+            })().catch((error: unknown) => {
+                console.error('Command request failed:', error)
+
+                if (!response.destroyed && !response.writableEnded) {
+                    response.writeHead(500)
+                    response.end()
+                }
+            })
+
+            return
+        }
+
         if (request.method === 'GET' && request.url === '/health') {
             response.writeHead(200, { 'Content-Type': 'application/json' })
             response.end(JSON.stringify({ status: 'ok' }))
