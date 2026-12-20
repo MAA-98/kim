@@ -1,75 +1,108 @@
-# React + TypeScript + Vite
+# Kim
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Kim is an experimental local AI service with a command-line entry point and
+native windows rendered using React and WebviewJS.
 
-Currently, two official plugins are available:
+The goal is to keep agent sessions in a long-running service while allowing
+windows to open, close, and eventually reattach to those sessions.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Requirements
 
-## React Compiler
+- macOS
+- Node.js and pnpm
+- Installed project dependencies
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Setup
 
-## Expanding the ESLint configuration
+From the workspace root:
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```zsh
+pnpm install
+pnpm run build
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The build produces:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+- `packages/cli/dist/` — the compiled Kim server and window host
+- `dist/` — the static React application
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+The window host currently expects the web build at that workspace-relative
+location.
 
+## Run Kim
+
+Start the server in the foreground:
+
+```zsh
+pnpm --filter @kim/cli run kim start
 ```
+
+In another terminal, request a window:
+
+```zsh
+curl --unix-socket "$HOME/.kim-runtime/server.sock" \
+  -i \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"new-chat-window"}' \
+  http://localhost/commands/new-chat-window
+```
+
+To request a providers window instead:
+
+```zsh
+curl --unix-socket "$HOME/.kim-runtime/server.sock" \
+  -i \
+  -H 'Content-Type: application/json' \
+  -d '{"type":"new-providers-window"}' \
+  http://localhost/commands/new-providers-window
+```
+
+A successful response means the window process was started; it does not
+guarantee that the page loaded successfully. Currently, both window kinds may
+show the same page.
+
+Stop the foreground server with `Ctrl-C`.
+
+## Development
+
+Check the server's health:
+
+```zsh
+curl --unix-socket "$HOME/.kim-runtime/server.sock" \
+  -i http://localhost/health
+```
+
+Lint and rebuild:
+
+```zsh
+pnpm run lint
+pnpm run build
+```
+
+For frontend-only development, start Vite:
+
+```zsh
+pnpm dev
+```
+
+The built WebviewJS window does **not** use this server; it loads the static
+build instead. A page opened directly in a browser also won't have the Kim
+window host's bridge.
+
+## Architecture
+
+- **CLI:** starts the Kim server.
+- **Server:** accepts local HTTP requests over a Unix-domain socket.
+- **Command executor:** handles commands such as opening a window.
+- **Window host:** launches a WebviewJS window, serves the built React assets,
+  and provides a bridge between React and the server.
+- **React app:** renders the window's interface.
+
+The socket is local, but Kim does not yet provide separate authentication
+between processes running as the same user.
+
+## Current status
+
+The server can launch windows that load the static React build. Agent session
+management, chat interaction, provider configuration, and reattachment are
+still in development.

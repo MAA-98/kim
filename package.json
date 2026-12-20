@@ -4,14 +4,12 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "build": "pnpm --filter @kim/cli run build && pnpm run build:web",
+    "build": "pnpm run build:cli && pnpm run build:web",
+    "build:cli": "pnpm --filter @kim/cli run build",
     "build:web": "tsc -b && vite build",
-    "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
-    "lint": "eslint .",
-    "preview": "vite preview"
+    "lint": "eslint ."
   },
   "dependencies": {
-    "commander": "^15.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

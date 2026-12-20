@@ -15,10 +15,10 @@ const runtimeDirectory = join(homedir(), '.kim-runtime')
 /** Absolute socket path shared by the server and local clients. */
 export const kimSocketPath = join(runtimeDirectory, 'server.sock')
 
-const windowModulePath = join(import.meta.dirname, 'window.js')
-
+// Window is opened and managed by a separate Node process.
 const openWindow = (kind: 'chat' | 'providers'): Promise<void> =>
     new Promise((resolve, reject) => {
+        const windowModulePath = join(import.meta.dirname, 'window.js')
         const child = spawn(
             process.execPath,
             ['--enable-source-maps', windowModulePath, kimSocketPath, kind],

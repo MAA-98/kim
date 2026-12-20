@@ -1,4 +1,15 @@
+import { request } from 'node:http'
+import { realpath } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import { Application } from '@webviewjs/webview'
+import {createStaticAssetHandler} from "./infrastructure/window/create-static-asset-handler.js";
+
+const socketPath = process.argv[2]
+
+if (!socketPath) {
+  throw new Error('Missing Kim socket path')
+}
 
 const app = new Application()
 
@@ -8,14 +19,26 @@ const window = app.createBrowserWindow({
   height: 800,
 })
 
+// Relative to packages/cli/dist/window.js, not the launching directory.
+const assetsDirectory = await realpath(join(import.meta.dirname, '../../../dist'))
+
+window.registerProtocol('app', createStaticAssetHandler(assetsDirectory))
+
 const webview = window.createWebview({
-  url: 'http://127.0.0.1:5173',
+  url: 'app://localhost/index.html',
   enableDevtools: true,
 
   // The bridge is available to page code, so keep navigation local.
   navigationHandler(url) {
     try {
-      return new URL(url).origin === 'http://127.0.0.1:5173'
+      const target = new URL(url)
+
+      return (
+          target.protocol === 'app:' &&
+          target.host === 'localhost' &&
+          !target.username &&
+          !target.password
+      )
     } catch {
       return false
     }
@@ -25,16 +48,41 @@ const webview = window.createWebview({
 
 webview.expose('kim', {
   status: () => 'Connected to Kim’s window process.',
-  async serverHealth() {
-    const response = await fetch('http://127.0.0.1:4317/health', {
-      signal: AbortSignal.timeout(2000),
+  serverHealth() {
+    return new Promise<string>((resolve, reject) => {
+      const req = request(
+          {
+            socketPath,
+            path: '/health',
+            method: 'GET',
+            signal: AbortSignal.timeout(2000),
+          },
+          (response) => {
+            let body = ''
+            response.setEncoding('utf8')
+
+            response.on('data', (chunk: string) => {
+              body += chunk
+            })
+
+            response.on('error', reject)
+
+            response.on('end', () => {
+              const status = response.statusCode ?? 0
+
+              if (status < 200 || status >= 300) {
+                reject(new Error(`Kim server returned HTTP ${status}`))
+                return
+              }
+
+              resolve(body)
+            })
+          },
+      )
+
+      req.on('error', reject)
+      req.end()
     })
-
-    if (!response.ok) {
-      throw new Error(`Kim server returned HTTP ${response.status}`)
-    }
-
-    return response.text()
   },
 })
 
