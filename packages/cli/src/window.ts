@@ -3,7 +3,7 @@ import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { Application } from '@webviewjs/webview'
-import {createStaticAssetHandler} from "./infrastructure/window/create-static-asset-handler.js";
+import { createStaticAssetHandler } from './infrastructure/window/create-static-asset-handler.js'
 
 const socketPath = process.argv[2]
 
@@ -20,7 +20,9 @@ const window = app.createBrowserWindow({
 })
 
 // Relative to packages/cli/dist/window.js, not the launching directory.
-const assetsDirectory = await realpath(join(import.meta.dirname, '../../../dist'))
+const assetsDirectory = await realpath(
+  join(import.meta.dirname, '../../../dist'),
+)
 
 window.registerProtocol('app', createStaticAssetHandler(assetsDirectory))
 
@@ -34,10 +36,10 @@ const webview = window.createWebview({
       const target = new URL(url)
 
       return (
-          target.protocol === 'app:' &&
-          target.host === 'localhost' &&
-          !target.username &&
-          !target.password
+        target.protocol === 'app:' &&
+        target.host === 'localhost' &&
+        !target.username &&
+        !target.password
       )
     } catch {
       return false
@@ -51,33 +53,33 @@ webview.expose('kim', {
   serverHealth() {
     return new Promise<string>((resolve, reject) => {
       const req = request(
-          {
-            socketPath,
-            path: '/health',
-            method: 'GET',
-            signal: AbortSignal.timeout(2000),
-          },
-          (response) => {
-            let body = ''
-            response.setEncoding('utf8')
+        {
+          socketPath,
+          path: '/health',
+          method: 'GET',
+          signal: AbortSignal.timeout(2000),
+        },
+        (response) => {
+          let body = ''
+          response.setEncoding('utf8')
 
-            response.on('data', (chunk: string) => {
-              body += chunk
-            })
+          response.on('data', (chunk: string) => {
+            body += chunk
+          })
 
-            response.on('error', reject)
+          response.on('error', reject)
 
-            response.on('end', () => {
-              const status = response.statusCode ?? 0
+          response.on('end', () => {
+            const status = response.statusCode ?? 0
 
-              if (status < 200 || status >= 300) {
-                reject(new Error(`Kim server returned HTTP ${status}`))
-                return
-              }
+            if (status < 200 || status >= 300) {
+              reject(new Error(`Kim server returned HTTP ${status}`))
+              return
+            }
 
-              resolve(body)
-            })
-          },
+            resolve(body)
+          })
+        },
       )
 
       req.on('error', reject)

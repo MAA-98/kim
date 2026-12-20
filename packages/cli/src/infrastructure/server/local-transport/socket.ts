@@ -37,53 +37,53 @@ import { dirname, isAbsolute } from 'node:path'
  * is too long, or a filesystem or ACL operation fails.
  */
 export function prepareKimSocketDirectory(socketPath: string) {
-    if (process.platform !== 'darwin' || !process.geteuid) {
-        throw new Error('Kim local transport currently requires macOS')
-    }
+  if (process.platform !== 'darwin' || !process.geteuid) {
+    throw new Error('Kim local transport currently requires macOS')
+  }
 
-    if (!isAbsolute(socketPath)) {
-        throw new Error(`Kim socket path must be absolute: ${socketPath}`)
-    }
+  if (!isAbsolute(socketPath)) {
+    throw new Error(`Kim socket path must be absolute: ${socketPath}`)
+  }
 
-    if (Buffer.byteLength(socketPath) > 103) {
-        throw new Error(`Kim socket path is too long for macOS: ${socketPath}`)
-    }
+  if (Buffer.byteLength(socketPath) > 103) {
+    throw new Error(`Kim socket path is too long for macOS: ${socketPath}`)
+  }
 
-    const runtimeDirectory = dirname(socketPath)
+  const runtimeDirectory = dirname(socketPath)
 
-    // Create with owner-only access. Existing permissions are unchanged;
-    // it does not overwrite if directory already exists. Newly created
-    // permissions can also be restricted by the process umask.
-    mkdirSync(runtimeDirectory, { recursive: true, mode: 0o700 })
+  // Create with owner-only access. Existing permissions are unchanged;
+  // it does not overwrite if directory already exists. Newly created
+  // permissions can also be restricted by the process umask.
+  mkdirSync(runtimeDirectory, { recursive: true, mode: 0o700 })
 
-    // Get directory status without following a symbolic link.
-    const info = lstatSync(runtimeDirectory)
+  // Get directory status without following a symbolic link.
+  const info = lstatSync(runtimeDirectory)
 
-    if (!info.isDirectory()) {
-        throw new Error(
-            `Kim runtime path must be a directory, not a file or symbolic link: ${runtimeDirectory}`,
-        )
-    }
+  if (!info.isDirectory()) {
+    throw new Error(
+      `Kim runtime path must be a directory, not a file or symbolic link: ${runtimeDirectory}`,
+    )
+  }
 
-    // The directory owner's user ID has to be that of the current Node process.
-    if (info.uid !== process.geteuid()) {
-        throw new Error(
-            `Kim runtime directory owner UID is not that of the Node process: ${runtimeDirectory}`,
-        )
-    }
+  // The directory owner's user ID has to be that of the current Node process.
+  if (info.uid !== process.geteuid()) {
+    throw new Error(
+      `Kim runtime directory owner UID is not that of the Node process: ${runtimeDirectory}`,
+    )
+  }
 
-    // Existing permissions, or the process umask, can still result in a different mode.
-    const mode = info.mode & 0o7777
-    if (mode !== 0o700) {
-        const actualMode = mode.toString(8).padStart(4, '0')
+  // Existing permissions, or the process umask, can still result in a different mode.
+  const mode = info.mode & 0o7777
+  if (mode !== 0o700) {
+    const actualMode = mode.toString(8).padStart(4, '0')
 
-        throw new Error(
-            `Kim runtime directory has mode ${actualMode}; expected 0700: ${runtimeDirectory}. ` +
-            'Inspect it before making changes.',
-        )
-    }
+    throw new Error(
+      `Kim runtime directory has mode ${actualMode}; expected 0700: ${runtimeDirectory}. ` +
+        'Inspect it before making changes.',
+    )
+  }
 
-    // An inherited ACL can grant access even when the mode is 0700. This directory is exclusively managed by Kim. This
-    // removes any ACL of runtime directory, but not of its parents. Fail startup if its ACL cannot be removed.
-    execFileSync('/bin/chmod', ['-N', runtimeDirectory])
+  // An inherited ACL can grant access even when the mode is 0700. This directory is exclusively managed by Kim. This
+  // removes any ACL of runtime directory, but not of its parents. Fail startup if its ACL cannot be removed.
+  execFileSync('/bin/chmod', ['-N', runtimeDirectory])
 }

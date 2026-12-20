@@ -11,9 +11,11 @@ function App() {
   const [serverStatus, setServerStatus] = useState('Not checked')
 
   async function checkHost() {
-    const host = (window as Window & {
-      kim?: { status: () => Promise<string> }
-    }).kim
+    const host = (
+      window as Window & {
+        kim?: { status: () => Promise<string> }
+      }
+    ).kim
 
     if (!host) {
       setHostStatus('Window bridge unavailable')
@@ -28,9 +30,11 @@ function App() {
   }
 
   async function checkServer() {
-    const host = (window as Window & {
-      kim?: { serverHealth: () => Promise<string> }
-    }).kim
+    const host = (
+      window as Window & {
+        kim?: { serverHealth: () => Promise<string> }
+      }
+    ).kim
 
     if (!host) {
       setServerStatus('Window bridge unavailable')

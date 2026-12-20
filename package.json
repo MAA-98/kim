@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "format": "prettier . --write --log-level warn",
+    "format:check": "prettier --check .",
     "build": "pnpm run build:cli && pnpm run build:web",
     "build:cli": "pnpm --filter @kim/cli run build",
     "build:web": "tsc -b && vite build",
@@ -26,6 +28,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
+    "prettier": "^3.10.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0",
     "vite": "^8.4.3"
