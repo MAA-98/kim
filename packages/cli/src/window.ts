@@ -25,6 +25,17 @@ const webview = window.createWebview({
 
 webview.expose('kim', {
   status: () => 'Connected to Kim’s window process.',
+  async serverHealth() {
+    const response = await fetch('http://127.0.0.1:4317/health', {
+      signal: AbortSignal.timeout(2000),
+    })
+
+    if (!response.ok) {
+      throw new Error(`Kim server returned HTTP ${response.status}`)
+    }
+
+    return response.text()
+  },
 })
 
 app.run()

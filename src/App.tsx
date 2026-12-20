@@ -8,6 +8,7 @@ function App() {
   const [count, setCount] = useState(0)
 
   const [hostStatus, setHostStatus] = useState('Not checked')
+  const [serverStatus, setServerStatus] = useState('Not checked')
 
   async function checkHost() {
     const host = (window as Window & {
@@ -26,6 +27,24 @@ function App() {
     }
   }
 
+  async function checkServer() {
+    const host = (window as Window & {
+      kim?: { serverHealth: () => Promise<string> }
+    }).kim
+
+    if (!host) {
+      setServerStatus('Window bridge unavailable')
+      return
+    }
+
+    try {
+      const result = await host.serverHealth()
+      setServerStatus(`Kim server responded: ${result}`)
+    } catch (error) {
+      setServerStatus(`Server check failed: ${String(error)}`)
+    }
+  }
+
   return (
     <>
       <section id="center">
@@ -39,6 +58,10 @@ function App() {
           <p>{hostStatus}</p>
           <button type="button" onClick={checkHost}>
             Check window bridge
+          </button>
+          <p>{serverStatus}</p>
+          <button type="button" onClick={checkServer}>
+            Check Kim server
           </button>
           <p>
             Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
