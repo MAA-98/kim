@@ -3,14 +3,24 @@ import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { Application } from '@webviewjs/webview'
+
 import { createStaticAssetHandler } from './infrastructure/window/create-static-asset-handler.js'
 
+// --------------------------------------------------------------
+// Argument handling
+// --------------------------------------------------------------
 const socketPath = process.argv[2]
-
+const kind = process.argv[3]
 if (!socketPath) {
   throw new Error('Missing Kim socket path')
 }
+if (kind !== 'chat' && kind !== 'providers') {
+  throw new Error('Missing or invalid Kim window kind')
+}
 
+// --------------------------------------------------------------
+// Run
+// --------------------------------------------------------------
 const app = new Application()
 
 const window = app.createBrowserWindow({
@@ -27,7 +37,7 @@ const assetsDirectory = await realpath(
 window.registerProtocol('app', createStaticAssetHandler(assetsDirectory))
 
 const webview = window.createWebview({
-  url: 'app://localhost/index.html',
+  url: `app://localhost/index.html?window=${kind}`,
   enableDevtools: true,
 
   // The bridge is available to page code, so keep navigation local.

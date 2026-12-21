@@ -18,7 +18,7 @@ import {
 } from '../../domain/command.js'
 import { readJsonBody } from './read-json-body.js'
 import { prepareKimSocketDirectory } from './local-transport/socket.js'
-import type { CommandExecutor } from '../../application/execute-command.js'
+import type { CommandExecutor } from '../execute-command.js'
 
 /**
  * Starts Kim's local HTTP server on the supplied Unix-domain socket.
