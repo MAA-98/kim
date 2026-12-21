@@ -18,14 +18,14 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['packages/web/src/**/*.{ts,tsx}'],
     extends: [reactHooks.configs.flat.recommended, reactRefresh.configs.vite],
     languageOptions: {
       globals: globals.browser,
     },
   },
   {
-    files: ['packages/cli/**/*.{ts,tsx}', 'vite.config.ts'],
+      files: ['packages/cli/**/*.{ts,tsx}', 'packages/web/vite.config.ts'],
     languageOptions: {
       globals: globals.nodeBuiltin,
     },

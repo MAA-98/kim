@@ -21,7 +21,7 @@ const window = app.createBrowserWindow({
 
 // Relative to packages/cli/dist/window.js, not the launching directory.
 const assetsDirectory = await realpath(
-  join(import.meta.dirname, '../../../dist'),
+  join(import.meta.dirname, '../../web/dist'),
 )
 
 window.registerProtocol('app', createStaticAssetHandler(assetsDirectory))

@@ -10,7 +10,6 @@ windows to open, close, and eventually reattach to those sessions.
 
 - macOS
 - Node.js and pnpm
-- Installed project dependencies
 
 ## Setup
 
@@ -24,10 +23,9 @@ pnpm run build
 The build produces:
 
 - `packages/cli/dist/` — the compiled Kim server and window host
-- `dist/` — the static React application
+- `packages/web/dist/` — the static React application
 
-The window host currently expects the web build at that workspace-relative
-location.
+The window host resolves the web build relative to its compiled entry point.
 
 ## Run Kim
 
@@ -91,12 +89,14 @@ window host's bridge.
 
 ## Architecture
 
-- **CLI:** starts the Kim server.
-- **Server:** accepts local HTTP requests over a Unix-domain socket.
-- **Command executor:** handles commands such as opening a window.
-- **Window host:** launches a WebviewJS window, serves the built React assets,
-  and provides a bridge between React and the server.
-- **React app:** renders the window's interface.
+The workspace contains two packages:
+
+- **`packages/cli`:** contains the CLI, server, command executor, and window
+  host. The server accepts local HTTP requests over a Unix-domain socket. The
+  window host launches a WebviewJS window, serves the built React assets, and
+  provides a bridge between React and the server.
+- **`packages/web`:** contains the React app that renders the window's
+  interface.
 
 The socket is local, but Kim does not yet provide separate authentication
 between processes running as the same user.
