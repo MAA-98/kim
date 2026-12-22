@@ -25,7 +25,11 @@ export default defineConfig([
     },
   },
   {
-      files: ['packages/cli/**/*.{ts,tsx}', 'packages/web/vite.config.ts'],
+    files: [
+      'packages/cli/**/*.{ts,tsx}',
+      'packages/webview/**/*.{ts,tsx}',
+      'packages/web/vite.config.ts',
+    ],
     languageOptions: {
       globals: globals.nodeBuiltin,
     },

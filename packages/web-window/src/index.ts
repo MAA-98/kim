@@ -4,7 +4,15 @@ import { join } from 'node:path'
 
 import { Application } from '@webviewjs/webview'
 
-import { createStaticAssetHandler } from './infrastructure/window/create-static-asset-handler.js'
+import { createStaticAssetHandler } from './create-static-asset-handler.js'
+
+const app = new Application()
+
+const window = app.createBrowserWindow({
+  title: 'Kim',
+  width: 1100,
+  height: 800,
+})
 
 // --------------------------------------------------------------
 // Argument handling
@@ -19,23 +27,14 @@ if (kind !== 'chat' && kind !== 'providers') {
 }
 
 // --------------------------------------------------------------
-// Run
+// Connect to React static assets
 // --------------------------------------------------------------
-const app = new Application()
-
-const window = app.createBrowserWindow({
-  title: 'Kim',
-  width: 1100,
-  height: 800,
-})
 
 // Relative to packages/cli/dist/window.js, not the launching directory.
 const assetsDirectory = await realpath(
   join(import.meta.dirname, '../../web/dist'),
 )
-
 window.registerProtocol('app', createStaticAssetHandler(assetsDirectory))
-
 const webview = window.createWebview({
   url: `app://localhost/index.html?window=${kind}`,
   enableDevtools: true,
@@ -57,6 +56,10 @@ const webview = window.createWebview({
   },
   newWindowHandler: () => false,
 })
+
+// --------------------------------------------------------------
+// Connect to Kim server
+// --------------------------------------------------------------
 
 webview.expose('kim', {
   status: () => 'Connected to Kim’s window process.',

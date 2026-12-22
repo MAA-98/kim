@@ -1,14 +1,18 @@
-import { join } from "node:path";
 import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 import type { Command } from '../domain/command.js'
 
 export type CommandExecutor = (command: Command) => Promise<void>
 
+
+
 // Window is opened and managed by a separate Node process.
 const openWindow = (socketPath: string, kind: 'chat' | 'providers'): Promise<void> =>
   new Promise((resolve, reject) => {
-    const windowModulePath = join(import.meta.dirname, 'window.js')
+    const windowModulePath = fileURLToPath(
+      import.meta.resolve('@kim/web-window/window'),
+    )
     const child = spawn(
       process.execPath,
       ['--enable-source-maps', windowModulePath, socketPath, kind],

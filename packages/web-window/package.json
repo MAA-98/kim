@@ -1,0 +1,19 @@
+{
+  "name": "@kim/web-window",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    "./window": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@webviewjs/webview": "0.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~6.0.3"
+  }
+}

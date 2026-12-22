@@ -22,9 +22,11 @@ pnpm run build
 
 The build produces:
 
-- `packages/cli/dist/` — the compiled Kim server and window host
+- `packages/cli/dist/` — the compiled Kim CLI and server
+- `packages/web-window/dist/` — the compiled WebviewJS window host
 - `packages/web/dist/` — the static React application
 
+The CLI resolves the window host through its `@kim/web-window` dependency.
 The window host resolves the web build relative to its compiled entry point.
 
 ## Run Kim
@@ -89,12 +91,13 @@ window host's bridge.
 
 ## Architecture
 
-The workspace contains two packages:
+The workspace contains three packages:
 
-- **`packages/cli`:** contains the CLI, server, command executor, and window
-  host. The server accepts local HTTP requests over a Unix-domain socket. The
-  window host launches a WebviewJS window, serves the built React assets, and
-  provides a bridge between React and the server.
+- **`packages/cli`:** contains the CLI, server, and command executor. The
+  server accepts local HTTP requests over a Unix-domain socket and starts
+  window processes.
+- **`packages/web-window`:** hosts WebviewJS windows, serves the built React
+  assets, and provides a bridge between React and the server.
 - **`packages/web`:** contains the React app that renders the window's
   interface.
 
