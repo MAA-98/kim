@@ -4,26 +4,26 @@ import { homedir } from 'node:os'
 
 import { Command } from 'commander'
 
-import { createCommandExecutor } from './infrastructure/execute-command.js'
+import { createEffectExecutor } from './infrastructure/execute-effect.js'
 import { startUnsecuredSocketServer } from './infrastructure/server/server.js'
 
-// -----------------------------------------------------------------------
+// -----------------------------------------------------------------------------
 // File path configs
-// -----------------------------------------------------------------------
+// -----------------------------------------------------------------------------
 const runtimeDirectory = join(homedir(), '.kim-runtime')
 /** Absolute socket path shared by the server and local clients. */
 export const kimSocketPath = join(runtimeDirectory, 'server.sock')
 
-// -----------------------------------------------------------------------
+// -----------------------------------------------------------------------------
 // Deps
-// -----------------------------------------------------------------------
-const executeCommand = createCommandExecutor(kimSocketPath)
+// -----------------------------------------------------------------------------
+const executeCommand = createEffectExecutor(kimSocketPath)
 
 const program = new Command()
 
-program.name('kim').description('An experimental persistent AI service')
-
 program
+  .name('kim')
+  .description('An AI service server.')
   .command('start')
   .description('Start the Kim server')
   .action(() => startUnsecuredSocketServer(kimSocketPath, executeCommand))

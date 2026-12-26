@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.44",
+    "@kim/domain": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

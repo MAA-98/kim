@@ -43,18 +43,8 @@ In another terminal, request a window:
 curl --unix-socket "$HOME/.kim-runtime/server.sock" \
   -i \
   -H 'Content-Type: application/json' \
-  -d '{"type":"new-chat-window"}' \
-  http://localhost/commands/new-chat-window
-```
-
-To request a providers window instead:
-
-```zsh
-curl --unix-socket "$HOME/.kim-runtime/server.sock" \
-  -i \
-  -H 'Content-Type: application/json' \
-  -d '{"type":"new-providers-window"}' \
-  http://localhost/commands/new-providers-window
+  -d '{"type":"new-window"}' \
+  http://localhost/new-window
 ```
 
 A successful response means the window process was started; it does not

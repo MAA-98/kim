@@ -16,6 +16,25 @@
  *
  * @module
  */
+/*
+TODO Later: A previous server left server.sock behind, causing EADDRINUSE
+even though no server was listening. We need to improve handling for this
+case.
+```
+~/dev/kim ❯ ./packages/cli/dist/index.js start
+Kim server failed: listen EADDRINUSE: address already in use /Users/marek/.kim-runtime/server.sock
+~/dev/kim ❯ curl --max-time 2 --unix-socket "$HOME/.kim-runtime/server.sock" \
+  -i http://localhost/health
+curl: (7) Failed to connect to localhost port 80 after 0 ms: Couldn't connect to server
+~/dev/kim ❯ lsof -nU | grep -F "$HOME/.kim-runtime/server.sock"
+ls -l "$HOME/.kim-runtime/server.sock"
+srwxr-xr-x@ 1 marek  staff  0 Dec 21 13:46 /Users/marek/.kim-runtime/server.sock
+~/dev/kim ❯ rm "$HOME/.kim-runtime/server.sock"
+./packages/cli/dist/index.js start
+Kim server listening on Unix socket: /Users/marek/.kim-runtime/server.sock
+```
+ */
+
 import { execFileSync } from 'node:child_process'
 import { lstatSync, mkdirSync } from 'node:fs'
 import { dirname, isAbsolute } from 'node:path'

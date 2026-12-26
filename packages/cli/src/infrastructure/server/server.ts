@@ -12,13 +12,8 @@
  */
 import { createServer } from 'node:http'
 
-import {
-  NewChatWindowCommandSchema,
-  NewProvidersWindowCommandSchema,
-} from '../../domain/command.js'
-import { readJsonBody } from './read-json-body.js'
 import { prepareKimSocketDirectory } from './local-transport/socket.js'
-import type { CommandExecutor } from '../execute-command.js'
+import type { EffectExecutor } from '../execute-effect.js'
 
 /**
  * Starts Kim's local HTTP server on the supplied Unix-domain socket.
@@ -34,68 +29,34 @@ import type { CommandExecutor } from '../execute-command.js'
  * listening, SIGINT and SIGTERM initiate shutdown.
  *
  * @param socketPath - Absolute path on which the server will listen.
- *
+ * @param commandExecutor
  * @throws If directory preparation or listener setup fails synchronously.
  */
 export function startUnsecuredSocketServer(
   socketPath: string,
-  commandExecutor: CommandExecutor,
+  commandExecutor: EffectExecutor,
 ) {
   prepareKimSocketDirectory(socketPath)
 
   const server = createServer((request, response) => {
-    const commandSchema =
-      request.url === '/commands/new-chat-window'
-        ? NewChatWindowCommandSchema
-        : request.url === '/commands/new-providers-window'
-          ? NewProvidersWindowCommandSchema
-          : undefined
-
-    if (request.method === 'POST' && commandSchema) {
+    if (request.method === 'POST' && request.url === '/new-window') {
+      // No request body is needed; discard any body sent by the client.
+      request.resume()
+      
       void (async () => {
-        const contentType = request.headers['content-type']
-          ?.split(';', 1)[0]
-          ?.trim()
-          .toLowerCase()
-
-        if (contentType !== 'application/json') {
-          response.writeHead(415, { Connection: 'close' })
-          response.end()
-          return
-        }
-
-        const body = await readJsonBody(request)
-
-        if (!body.ok) {
-          response.writeHead(
-            body.status,
-            body.status === 413 ? { Connection: 'close' } : {},
-          )
-          response.end()
-          return
-        }
-
-        const result = commandSchema.safeParse(body.value)
-
-        if (!result.success) {
-          response.writeHead(400)
-          response.end()
-          return
-        }
-
-        await commandExecutor(result.data)
-
+        await commandExecutor({ type: 'new-window' })
+        
         response.writeHead(202)
         response.end()
       })().catch((error: unknown) => {
-        console.error('Command request failed:', error)
-
+        console.error('Could not open window:', error)
+        
         if (!response.destroyed && !response.writableEnded) {
           response.writeHead(500)
           response.end()
         }
       })
-
+      
       return
     }
 
