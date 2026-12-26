@@ -1,6 +1,6 @@
 # Kim
 
-Kim is an experimental local AI service with a command-line entry point and
+Kim is a local server exposing AI services with a command-line entry point and
 native windows rendered using React and WebviewJS.
 
 The goal is to keep agent sessions in a long-running service while allowing
@@ -41,10 +41,7 @@ In another terminal, request a window:
 
 ```zsh
 curl --unix-socket "$HOME/.kim-runtime/server.sock" \
-  -i \
-  -H 'Content-Type: application/json' \
-  -d '{"type":"new-window"}' \
-  http://localhost/new-window
+  -i -X POST http://localhost/open-new-window
 ```
 
 A successful response means the window process was started; it does not

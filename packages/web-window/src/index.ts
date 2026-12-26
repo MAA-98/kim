@@ -95,6 +95,49 @@ webview.expose('kim', {
       req.end()
     })
   },
+  // WindowJS bridge forwards requests without validation
+  sendAction(action: unknown) {
+    return new Promise<null>((resolve, reject) => {
+      const body = JSON.stringify(action)
+
+      if (body === undefined) {
+        reject(new Error('Action cannot be serialized'))
+        return
+      }
+
+      const req = request(
+        {
+          socketPath,
+          path: '/action',
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Length': Buffer.byteLength(body),
+          },
+          signal: AbortSignal.timeout(30_000),
+        },
+        (response) => {
+          const status = response.statusCode ?? 0
+
+          // The client only needs the status, not the response body.
+          response.resume()
+          response.on('error', reject)
+
+          response.on('end', () => {
+            if (status < 200 || status >= 300) {
+              reject(new Error(`Kim server returned HTTP ${status}`))
+              return
+            }
+
+            resolve(null)
+          })
+        },
+      )
+
+      req.on('error', reject)
+      req.end(body)
+    })
+  },
 })
 
 app.run()

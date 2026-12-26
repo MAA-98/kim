@@ -9,7 +9,7 @@ harness.
 CLI: kim start
       |
       v
-Kim server <------Unix-domain socket------ local HTTP client, e.g. curl
+local Kim server <------Unix-domain socket------> local HTTP client, e.g. curl
       |
       | spawn child processes
       v

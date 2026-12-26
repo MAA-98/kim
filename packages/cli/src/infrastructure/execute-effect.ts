@@ -24,7 +24,7 @@ const openWindow = (socketPath: string): Promise<void> =>
 export const createEffectExecutor = (socketPath: string): EffectExecutor =>
   async (command) => {
     switch (command.type) {
-      case 'new-window':
+      case 'open-new-window':
         await openWindow(socketPath)
     }
     

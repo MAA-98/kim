@@ -6,7 +6,8 @@
   "scripts": {
     "format": "prettier . --write --log-level warn",
     "format:check": "prettier --check .",
-    "build": "pnpm run build:web && pnpm run build:web-window && pnpm run build:cli",
+    "build": "pnpm run build:shared && pnpm run build:web && pnpm run build:web-window && pnpm run build:cli",
+    "build:shared": "pnpm --filter @kim/shared run build",
     "build:web-window": "pnpm --filter @kim/web-window run build",
     "build:cli": "pnpm --filter @kim/cli run build",
     "build:web": "pnpm --filter @kim/web run build",

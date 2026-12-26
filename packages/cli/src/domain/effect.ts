@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const NewWindowEffectSchema = z.strictObject({
-  type: z.literal('new-window'),
+  type: z.literal('open-new-window'),
 })
 
 export const EffectSchema = z.discriminatedUnion('type', [
