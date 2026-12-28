@@ -10,7 +10,8 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@webviewjs/webview": "0.6.0"
+    "@webviewjs/webview": "0.6.0",
+    "@kim/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

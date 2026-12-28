@@ -1,8 +1,12 @@
 import { request } from 'node:http'
 import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 
 import { Application } from '@webviewjs/webview'
+
+import { type ActionResponse, ActionResponseSchema } from '@kim/shared'
 
 import { createStaticAssetHandler } from './create-static-asset-handler.js'
 
@@ -57,6 +61,24 @@ const webview = window.createWebview({
 // Connect to Kim server
 // --------------------------------------------------------------
 
+const execFileAsync = promisify(execFile)
+
+const chooseDirectory = async (): Promise<string | null> => {
+  const { stdout } = await execFileAsync('/usr/bin/osascript', [
+    '-e',
+    `try
+      return POSIX path of (choose folder with prompt "Choose a working directory")
+    on error message number errorNumber
+      if errorNumber is -128 then return ""
+      error message number errorNumber
+    end try`,
+  ])
+
+  // Remove only osascript's final newline, not whitespace in the path.
+  const directory = stdout.endsWith('\n') ? stdout.slice(0, -1) : stdout
+  return directory === '' ? null : directory
+}
+
 webview.expose('kim', {
   status: () => 'Connected to Kim’s window process.',
   serverHealth() {
@@ -97,7 +119,7 @@ webview.expose('kim', {
   },
   // WindowJS bridge forwards requests without validation
   sendAction(action: unknown) {
-    return new Promise<null>((resolve, reject) => {
+    return new Promise<ActionResponse>((resolve, reject) => {
       const body = JSON.stringify(action)
 
       if (body === undefined) {
@@ -114,14 +136,22 @@ webview.expose('kim', {
             'Content-Type': 'application/json',
             'Content-Length': Buffer.byteLength(body),
           },
-          signal: AbortSignal.timeout(30_000),
+          signal: AbortSignal.timeout(35_000),
         },
         (response) => {
           const status = response.statusCode ?? 0
+          let responseBody = ''
 
-          // The client only needs the status, not the response body.
-          response.resume()
+          response.setEncoding('utf8')
+          response.on('data', (chunk: string) => {
+            responseBody += chunk
+          })
           response.on('error', reject)
+          response.on('close', () => {
+            if (!response.complete) {
+              reject(new Error('Kim server response closed prematurely'))
+            }
+          })
 
           response.on('end', () => {
             if (status < 200 || status >= 300) {
@@ -129,7 +159,11 @@ webview.expose('kim', {
               return
             }
 
-            resolve(null)
+            try {
+              resolve(ActionResponseSchema.parse(JSON.parse(responseBody)))
+            } catch (error) {
+              reject(error)
+            }
           })
         },
       )
@@ -138,6 +172,7 @@ webview.expose('kim', {
       req.end(body)
     })
   },
+  chooseDirectory,
 })
 
 app.run()

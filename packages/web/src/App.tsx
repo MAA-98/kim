@@ -1,31 +1,60 @@
 import { useState } from 'react'
 
 import './App.css'
+import { ChatWindow } from './ChatWindow'
 import { CommandPalette } from './CommandPalette'
+import { createCommands } from './command-registry'
 
 function App() {
   const [error, setError] = useState<string | null>(null)
   
+  const commands = createCommands({
+    sendAction: (action) => {
+      if (!window.kim) {
+        throw new Error('The Kim window bridge is not available.')
+      }
+
+      return window.kim.sendAction(action)
+    },
+    getWorkingDirectory: () => {
+      if (!window.kim) {
+        throw new Error('The Kim window bridge is not available.')
+      }
+
+      return window.kim.chooseDirectory()
+    },
+  })
+  
   return (
     <div className="app-layout">
-      <CommandPalette
-        onAction={(action) => {
-          setError(null)
+      <main className="app-chat">
+        <ChatWindow />
+      </main>
 
-          if (!window.kim) {
-            setError('The Kim window bridge is not available.')
-            return
-          }
+      <aside className="app-panel" aria-label="Commands">
+        <CommandPalette
+          commands={commands}
+          onCommand={async (command) => {
+            setError(null)
 
-          void window.kim.sendAction(action).catch((error: unknown) => {
-            setError(
-              error instanceof Error ? error.message : 'Could not send action',
-            )
-          })
-        }}
-      />
+            try {
+              await command.run()
+            } catch (error: unknown) {
+              setError(
+                error instanceof Error
+                  ? error.message
+                  : 'Could not run command',
+              )
+            }
+          }}
+        />
 
-      {error && <p role="alert">{error}</p>}
+        {error && (
+          <p className="app-error" role="alert">
+            {error}
+          </p>
+        )}
+      </aside>
     </div>
   )
 }

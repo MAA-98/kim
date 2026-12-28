@@ -113,6 +113,9 @@ importers:
 
   packages/web-window:
     dependencies:
+      '@kim/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@webviewjs/webview':
         specifier: 0.6.0
         version: 0.6.0

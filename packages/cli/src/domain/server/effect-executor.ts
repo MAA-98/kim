@@ -1,4 +1,5 @@
 import type { Effect } from './effect.js'
+import type { EffectValue } from '@kim/shared'
 
 /**
  * The outcome of executing one effect.
@@ -9,9 +10,7 @@ import type { Effect } from './effect.js'
 export type ExecutionResult =
   | {
       readonly ok: true
-      readonly value:
-        | { readonly type: 'new-window-process-started' }
-        | { readonly type: 'session-created'; readonly sessionId: string }
+      readonly value: EffectValue
     }
   | { readonly ok: false; readonly error: unknown }
 
