@@ -1,9 +1,14 @@
 import { openWindow } from './open-window.js'
-import { createSession } from './create-session.js'
 import type { EffectExecutor } from '../../../domain/server/effect-executor.js'
 
 export const createEffectExecutor =
-  (socketPath: string): EffectExecutor =>
+  ({
+    socketPath,
+    createSession,
+  }: {
+    socketPath: string
+    createSession: (workingDirectory: string) => Promise<string>
+  }): EffectExecutor =>
   async (effect) => {
     try {
       switch (effect.type) {

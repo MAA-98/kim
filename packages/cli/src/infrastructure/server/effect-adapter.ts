@@ -75,7 +75,7 @@ export const createEffectAdapter = (executeEffect: EffectExecutor) => {
     dispatch: () => DispatchResult,
   ): {
     readonly dispatchResult: DispatchResult
-    readonly effects: Promise<readonly EffectPair[]>
+    readonly observed: Promise<readonly EffectPair[]>
   } => {
     // If dispatch doesn't enqueue a batch, the observed result is an empty array.
     const capture: Capture = { effects: Promise.resolve([]) }
@@ -84,7 +84,7 @@ export const createEffectAdapter = (executeEffect: EffectExecutor) => {
 
     try {
       const result = dispatch()
-      return { dispatchResult: result, effects: capture.effects }
+      return { dispatchResult: result, observed: capture.effects }
     } finally {
       // Restore the previous capture even if dispatch throws.
       currentCapture = previousCapture

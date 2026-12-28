@@ -99,7 +99,7 @@ export function startUnsecuredSocketServer(
           return
         }
         
-        const { dispatchResult, effects } = effectAdapter.observeDispatch(() =>
+        const { dispatchResult, observed } = effectAdapter.observeDispatch(() =>
           runtime.syncDispatch(result.data),
         )
 
@@ -107,9 +107,7 @@ export function startUnsecuredSocketServer(
           response.writeHead(409)
           response.end('Dispatch already in progress')
           return
-        }
-
-        if (dispatchResult.value === 'rejected') {
+        } else if (dispatchResult.value === 'rejected') {
           response.writeHead(422)
           response.end('Action invalid for state')
           return
@@ -126,7 +124,7 @@ export function startUnsecuredSocketServer(
         // Also release the timer if the client disconnects.
         response.once('close', () => clearTimeout(timeout))
 
-        void effects.then(
+        void observed.then(
           (pairs) => {
             clearTimeout(timeout)
             // If response already given
@@ -203,4 +201,6 @@ export function startUnsecuredSocketServer(
     process.once('SIGINT', () => shutdown(130))
     process.once('SIGTERM', () => shutdown(143))
   })
+  
+  return server
 }
