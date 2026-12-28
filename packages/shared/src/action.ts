@@ -16,18 +16,18 @@ export const DirectoryPath = z
 
 export type DirectoryPath = z.output<typeof DirectoryPath>
 
-export const CreateSessionAction = z.strictObject({
-  type: z.literal('create-session'),
+export const CreateNewSessionAction = z.strictObject({
+  type: z.literal('create-new-session'),
   workingDirectory: DirectoryPath,
 })
 
 export type NewWindowAction = z.output<typeof OpenNewWindowAction>
-export type CreateSessionAction = z.output<typeof CreateSessionAction>
+export type CreateSessionAction = z.output<typeof CreateNewSessionAction>
 
 // Action schemas must have a string literal property 'type'
 const actionSchemas = [
   OpenNewWindowAction,
-  CreateSessionAction,
+  CreateNewSessionAction,
 ] as const satisfies readonly {
   shape: { type: z.ZodLiteral<string> }
 }[]

@@ -10,9 +10,12 @@
 import { createServer } from 'node:http'
 
 import { ActionSchema } from '@kim/shared'
+import type { Action } from '@kim/shared'
 
 import { prepareKimSocketDirectory } from './local-transport/socket.js'
-import type { EffectExecutor } from '../execute-effect.js'
+import type { Runtime } from '../../application/server-runtime/runtime.js'
+import type { State } from '../../domain/server/state.js'
+import type { createEffectAdapter } from './effect-adapter.js'
 
 /**
  * Starts Kim's local HTTP server on the supplied Unix-domain socket.
@@ -28,12 +31,14 @@ import type { EffectExecutor } from '../execute-effect.js'
  * listening, SIGINT and SIGTERM initiate shutdown.
  *
  * @param socketPath - Absolute path on which the server will listen.
- * @param effectExecutor
+ * @param runtime - Runtime that dispatches actions.
+ * @param effectAdapter - The adapter used by the runtime to enqueue effects.
  * @throws If directory preparation or listener setup fails synchronously.
  */
 export function startUnsecuredSocketServer(
   socketPath: string,
-  effectExecutor: EffectExecutor,
+  runtime: Runtime<State, Action>,
+  effectAdapter: ReturnType<typeof createEffectAdapter>,
 ) {
   prepareKimSocketDirectory(socketPath)
 
@@ -43,7 +48,7 @@ export function startUnsecuredSocketServer(
       response.end(JSON.stringify({ status: 'ok' }))
       return
     }
-    
+
     if (request.method === 'POST' && request.url === '/action') {
       const chunks: Buffer[] = []
       let size = 0
@@ -94,39 +99,67 @@ export function startUnsecuredSocketServer(
           return
         }
         
-        switch (result.data.type) {
-          case 'create-session':
-            response.writeHead(501)
-            response.end('Creating sessions is not implemented yet')
-            return
+        const { dispatchResult, effects } = effectAdapter.observeDispatch(() =>
+          runtime.syncDispatch(result.data),
+        )
 
-          case 'open-new-window':
-            void (async () => {
-              try {
-                await effectExecutor({ type: 'open-new-window' })
-
-                if (!response.destroyed && !response.writableEnded) {
-                  response.writeHead(202)
-                  response.end()
-                }
-              } catch (error: unknown) {
-                console.error('Could not execute action:', error)
-
-                if (!response.destroyed && !response.writableEnded) {
-                  response.writeHead(500)
-                  response.end()
-                }
-              }
-            })()
-            return
-
-          default: {
-            const unhandledAction: never = result.data
-            console.error('Unhandled action:', unhandledAction)
-            response.writeHead(501)
-            response.end('Action is not implemented')
-          }
+        if (!dispatchResult.ok) {
+          response.writeHead(409)
+          response.end('Dispatch already in progress')
+          return
         }
+
+        if (dispatchResult.value === 'rejected') {
+          response.writeHead(422)
+          response.end('Action invalid for state')
+          return
+        }
+
+        // Bound how long this HTTP request waits. A timeout does not cancel effects.
+        const timeout = setTimeout(() => {
+          if (!response.destroyed && !response.writableEnded) {
+            response.writeHead(504)
+            response.end('Effect execution timed out, but effects not cancelled')
+          }
+        }, 30_000)
+
+        // Also release the timer if the client disconnects.
+        response.once('close', () => clearTimeout(timeout))
+
+        void effects.then(
+          (pairs) => {
+            clearTimeout(timeout)
+            // If response already given
+            if (response.destroyed || response.writableEnded) return
+
+            const values = []
+
+            for (const { result } of pairs) {
+              // Does not distinguish failures by effects
+              if (!result.ok) {
+                console.error('Effect execution failed:', result.error)
+                response.writeHead(500)
+                response.end('Effect execution failed')
+                return
+              }
+
+              values.push(result.value)
+            }
+
+            response.writeHead(200, { 'Content-Type': 'application/json' })
+            response.end(JSON.stringify({ effects: values }))
+          },
+          (error: unknown) => {
+            // Defensive fallback if the adapter's batch promise rejects.
+            clearTimeout(timeout)
+            console.error('Could not collect effect results:', error)
+
+            if (!response.destroyed && !response.writableEnded) {
+              response.writeHead(500)
+              response.end('Could not collect effect results')
+            }
+          },
+        )
       })
 
       return

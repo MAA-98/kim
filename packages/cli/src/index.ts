@@ -4,8 +4,12 @@ import { homedir } from 'node:os'
 
 import { Command } from 'commander'
 
-import { createEffectExecutor } from './infrastructure/execute-effect.js'
 import { startUnsecuredSocketServer } from './infrastructure/server/server.js'
+import { createRuntime } from './application/server-runtime/runtime.js'
+import { reduceAction } from './domain/server/reducer.js'
+import { initialState } from './domain/server/state.js'
+import { createEffectAdapter } from './infrastructure/server/effect-adapter.js'
+import { createEffectExecutor } from './infrastructure/server/executor/create-effect-executor.js'
 
 // -----------------------------------------------------------------------------
 // File path configs
@@ -17,7 +21,16 @@ export const kimSocketPath = join(runtimeDirectory, 'server.sock')
 // -----------------------------------------------------------------------------
 // Deps
 // -----------------------------------------------------------------------------
-const executeCommand = createEffectExecutor(kimSocketPath)
+const effectExecutor = createEffectExecutor(kimSocketPath)
+const effectAdapter = createEffectAdapter(effectExecutor)
+const runtime = createRuntime(
+  initialState,
+  reduceAction,
+  effectAdapter.enqueueEffects,
+  (error) => {
+    console.error('Server runtime programming error:', error)
+  },
+)
 
 const program = new Command()
 
@@ -26,6 +39,6 @@ program
   .description('An AI service server.')
   .command('start')
   .description('Start the Kim server')
-  .action(() => startUnsecuredSocketServer(kimSocketPath, executeCommand))
+  .action(() => startUnsecuredSocketServer(kimSocketPath, runtime, effectAdapter))
 
 await program.parseAsync(process.argv)
