@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.11.0",
+    "@kim/funtime": "workspace:*",
     "@kim/shared": "workspace:*",
     "commander": "^15.1.0",
     "zod": "^4.6.7"

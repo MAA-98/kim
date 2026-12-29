@@ -5,6 +5,8 @@ declare global {
     kim?: {
       sendAction: (action: Action) => Promise<ActionResponse>
       chooseDirectory: () => Promise<string | null>
+      startSessionEvents: () => Promise<boolean>
+      newRunId: () => Promise<string>
     }
   }
 }

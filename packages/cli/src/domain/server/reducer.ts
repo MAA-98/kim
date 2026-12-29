@@ -1,21 +1,11 @@
-import type { Action } from '@kim/shared'
-
 import type { State } from './state.js'
+import type { ServerAction } from './internal-action.js'
 import type { Effect } from './effect.js'
+import type { Reducer } from '@kim/funtime'
 
-type Maybe<T> = { readonly just: T } | { readonly nothing: null }
-
-export type Reducer<State, Action, Effect> = (
+export const reducer: Reducer<State, ServerAction, Effect> = (
   state: State,
-  action: Action,
-) => {
-  readonly value: Maybe<State>
-  readonly effects: readonly Effect[]
-}
-
-export const reduceAction: Reducer<State, Action, Effect> = (
-  state: State,
-  action: Action,
+  action: ServerAction,
 ) => {
   switch (action.type) {
     case 'open-new-window':
@@ -31,6 +21,36 @@ export const reduceAction: Reducer<State, Action, Effect> = (
           {
             type: 'create-new-session',
             workingDirectory: action.workingDirectory,
+          },
+        ],
+      }
+
+    case 'session-created':
+      return {
+        value: {
+          just: {
+            ...state,
+            liveSessions: [
+              ...state.liveSessions,
+              {
+                id: action.sessionId,
+                workingDirectory: action.workingDirectory,
+              },
+            ],
+          },
+        },
+        effects: [],
+      }
+
+    case 'start-prompt':
+      return {
+        value: { just: state },
+        effects: [
+          {
+            type: 'start-prompt',
+            sessionId: action.sessionId,
+            runId: action.runId,
+            text: action.text,
           },
         ],
       }

@@ -6,9 +6,12 @@ type CommandPaletteProps = {
   onCommand: (command: Command) => void
 }
 
-export const CommandPalette = ({ commands, onCommand }: CommandPaletteProps) => {
+export const CommandPalette = ({
+  commands,
+  onCommand,
+}: CommandPaletteProps) => {
   const [query, setQuery] = useState('')
-  
+
   const matchingCommands = commands.filter((command) => {
     const search = query.trim().toLowerCase()
 

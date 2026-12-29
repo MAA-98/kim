@@ -11,9 +11,17 @@ export const CreateNewSessionEffectSchema = z.strictObject({
   workingDirectory: DirectoryPath,
 })
 
+export const StartPromptEffectSchema = z.strictObject({
+  type: z.literal('start-prompt'),
+  sessionId: z.string(),
+  runId: z.string().uuid(),
+  text: z.string().min(1),
+})
+
 export const EffectSchema = z.discriminatedUnion('type', [
   NewWindowEffectSchema,
   CreateNewSessionEffectSchema,
+  StartPromptEffectSchema,
 ])
 
 export type Effect = z.output<typeof EffectSchema>

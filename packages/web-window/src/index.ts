@@ -1,16 +1,44 @@
 import { request } from 'node:http'
+import type { ClientRequest } from 'node:http'
 import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { randomUUID } from 'node:crypto'
 
 import { Application } from '@webviewjs/webview'
 
-import { type ActionResponse, ActionResponseSchema } from '@kim/shared'
+import {
+  type ActionResponse,
+  ActionResponseSchema,
+  SessionEventSchema,
+} from '@kim/shared'
 
 import { createStaticAssetHandler } from './create-static-asset-handler.js'
 
 const app = new Application()
+
+app.setMenu({
+  items: [
+    {
+      label: 'Kim',
+      submenu: {
+        items: [{ role: 'quit' }],
+      },
+    },
+    {
+      label: 'Edit',
+      submenu: {
+        items: [
+          { role: 'cut' },
+          { role: 'copy' },
+          { role: 'paste' },
+          { role: 'selectall' },
+        ],
+      },
+    },
+  ],
+})
 
 const window = app.createBrowserWindow({
   title: 'Kim',
@@ -77,6 +105,97 @@ const chooseDirectory = async (): Promise<string | null> => {
   // Remove only osascript's final newline, not whitespace in the path.
   const directory = stdout.endsWith('\n') ? stdout.slice(0, -1) : stdout
   return directory === '' ? null : directory
+}
+
+let sessionEvents:
+  { request: ClientRequest; ready: Promise<boolean> } | undefined
+
+const sendToPage = (type: string, detail: unknown): void => {
+  // Encode data as a JSON string literal, not executable JavaScript.
+  const json = JSON.stringify(JSON.stringify(detail))
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+
+  webview.evaluateScript(
+    `window.dispatchEvent(new CustomEvent(${JSON.stringify(type)}, ` +
+      `{ detail: JSON.parse(${json}) }))`,
+  )
+}
+
+const startSessionEvents = (): Promise<boolean> => {
+  if (sessionEvents) return sessionEvents.ready
+
+  const req = request({ socketPath, path: '/events', method: 'GET' })
+
+  const ready = new Promise<boolean>((resolve, reject) => {
+    let connected = false
+    let finished = false
+    let buffer = ''
+
+    const finish = (error: Error): void => {
+      if (finished) return
+      finished = true
+
+      if (sessionEvents?.request === req) sessionEvents = undefined
+      req.destroy()
+
+      if (!connected) {
+        reject(error)
+      } else {
+        sendToPage('kim:session-stream-closed', {
+          message: 'The session event stream disconnected.',
+        })
+      }
+    }
+
+    req.once('error', finish)
+    req.once('response', (response) => {
+      if (response.statusCode !== 200) {
+        finish(new Error(`Event stream returned HTTP ${response.statusCode}`))
+        return
+      }
+
+      response.setEncoding('utf8')
+      response.on('error', finish)
+      response.on('end', () => finish(new Error('Event stream ended')))
+      response.on('close', () => finish(new Error('Event stream closed')))
+
+      response.on('data', (chunk: string) => {
+        try {
+          buffer += chunk
+
+          // Kim currently emits one JSON data line per SSE frame.
+          let boundary = buffer.indexOf('\n\n')
+          while (boundary !== -1) {
+            const frame = buffer.slice(0, boundary)
+            buffer = buffer.slice(boundary + 2)
+
+            if (frame.startsWith('data: ')) {
+              const event = SessionEventSchema.parse(
+                JSON.parse(frame.slice('data: '.length)),
+              )
+              sendToPage('kim:session-event', event)
+            }
+
+            boundary = buffer.indexOf('\n\n')
+          }
+
+          if (buffer.length > 1_000_000) {
+            throw new Error('Event stream frame exceeded size limit')
+          }
+        } catch (error) {
+          finish(error instanceof Error ? error : new Error(String(error)))
+        }
+      })
+
+      connected = true
+      resolve(true)
+    })
+  })
+
+  sessionEvents = { request: req, ready }
+  req.end()
+  return ready
 }
 
 webview.expose('kim', {
@@ -173,6 +292,8 @@ webview.expose('kim', {
     })
   },
   chooseDirectory,
+  startSessionEvents,
+  newRunId: () => randomUUID(),
 })
 
 app.run()

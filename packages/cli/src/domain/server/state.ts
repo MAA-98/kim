@@ -1,3 +1,9 @@
-export type State = Readonly<Record<string, never>>
+import type { Session } from '../session.js'
 
-export const initialState: State = {}
+export type State = {
+  readonly liveSessions: readonly Session[]
+}
+
+export const initialState: State = {
+  liveSessions: [],
+}

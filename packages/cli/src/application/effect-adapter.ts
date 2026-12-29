@@ -1,9 +1,9 @@
-import type { Effect } from '../../domain/server/effect.js'
-import type { DispatchResult } from '../../application/server-runtime/runtime.js'
+import type { Effect } from '../domain/server/effect.js'
+import type { DispatchResult } from '@kim/funtime'
 import type {
   EffectExecutor,
   ExecutionResult,
-} from '../../domain/server/effect-executor.js'
+} from '../domain/server/effect-executor.js'
 
 /** An effect paired with the result of executing it. */
 type EffectPair = {
@@ -21,7 +21,10 @@ type Capture = {
  *
  * Observing a dispatch does not execute its effects a second time.
  */
-export const createEffectAdapter = (executeEffect: EffectExecutor) => {
+export const createEffectAdapter = (
+  executeEffect: EffectExecutor,
+  onEffectResult: (effect: Effect, result: ExecutionResult) => void,
+) => {
   // The end of the work scheduled so far. Initially, there is no work to
   // wait for, so this promise is already fulfilled and returns `void`.
   //
@@ -46,11 +49,12 @@ export const createEffectAdapter = (executeEffect: EffectExecutor) => {
   const enqueueEffects = (effects: readonly Effect[]): void => {
     const results: EffectPair[] | undefined =
       currentCapture === 'not-observing' ? undefined : []
-    
+
     for (const effect of effects) {
       queue = queue.then(async (): Promise<void> => {
         try {
           const result = await executeEffect(effect)
+          onEffectResult(effect, result)
           results?.push({ effect, result })
         } catch (error) {
           results?.push({ effect, result: { ok: false, error } })

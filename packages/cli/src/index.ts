@@ -4,16 +4,18 @@ import { homedir } from 'node:os'
 
 import { Command } from 'commander'
 
+import { createStore } from '@kim/funtime'
+
 import { startUnsecuredSocketServer } from './infrastructure/server/server.js'
-import { createRuntime } from './application/server-runtime/runtime.js'
-import { reduceAction } from './domain/server/reducer.js'
+import { reducer } from './domain/server/reducer.js'
 import { initialState } from './domain/server/state.js'
-import { createEffectAdapter } from './infrastructure/server/effect-adapter.js'
+import { createEffectAdapter } from './application/effect-adapter.js'
 import { createEffectExecutor } from './infrastructure/server/executor/create-effect-executor.js'
 import { createSessionRegistry } from './infrastructure/server/executor/create-session.js'
+import { createSessionEventStream } from './infrastructure/server/session-event-stream.js'
 
 // -----------------------------------------------------------------------------
-// File path configs
+// Paths
 // -----------------------------------------------------------------------------
 const runtimeDirectory = join(homedir(), '.kim-runtime')
 /** Absolute socket path shared by the server and local clients. */
@@ -22,15 +24,35 @@ export const kimSocketPath = join(runtimeDirectory, 'server.sock')
 // -----------------------------------------------------------------------------
 // Deps
 // -----------------------------------------------------------------------------
-const sessionRegistry = createSessionRegistry()
+const sessionEventStream = createSessionEventStream()
+const sessionRegistry = createSessionRegistry(sessionEventStream.publish)
 const effectExecutor = createEffectExecutor({
   socketPath: kimSocketPath,
-  createSession: sessionRegistry.createSession
+  createSession: sessionRegistry.createSession,
+  startPrompt: sessionRegistry.startPrompt,
 })
-const effectAdapter = createEffectAdapter(effectExecutor)
-const runtime = createRuntime(
+const effectAdapter = createEffectAdapter(effectExecutor, (effect, result) => {
+  if (
+    effect.type !== 'create-new-session' ||
+    !result.ok ||
+    result.value.type !== 'session-created'
+  ) {
+    return
+  }
+
+  const dispatchResult = runtime.syncDispatch({
+    type: 'session-created',
+    sessionId: result.value.sessionId,
+    workingDirectory: effect.workingDirectory,
+  })
+
+  if (!dispatchResult.ok || dispatchResult.value !== 'accepted') {
+    throw new Error('Could not record the created session in server state')
+  }
+})
+const runtime = createStore(
   initialState,
-  reduceAction,
+  reducer,
   effectAdapter.enqueueEffects,
   (error) => {
     console.error('Server runtime programming error:', error)
@@ -50,6 +72,7 @@ program
       kimSocketPath,
       runtime,
       effectAdapter,
+      sessionEventStream,
     )
 
     server.once('close', () => {

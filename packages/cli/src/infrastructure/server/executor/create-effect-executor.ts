@@ -5,9 +5,11 @@ export const createEffectExecutor =
   ({
     socketPath,
     createSession,
+    startPrompt,
   }: {
     socketPath: string
     createSession: (workingDirectory: string) => Promise<string>
+    startPrompt: (sessionId: string, runId: string, text: string) => void
   }): EffectExecutor =>
   async (effect) => {
     try {
@@ -20,6 +22,10 @@ export const createEffectExecutor =
           const sessionId = await createSession(effect.workingDirectory)
           return { ok: true, value: { type: 'session-created', sessionId } }
         }
+
+        case 'start-prompt':
+          startPrompt(effect.sessionId, effect.runId, effect.text)
+          return { ok: true, value: { type: 'prompt-started' } }
 
         default: {
           const unhandled: never = effect

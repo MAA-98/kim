@@ -36,7 +36,7 @@ const humanize = (value: string) =>
 export const actionOptions = ActionSchema.options.map((schema) => {
   // The shared action contract guarantees exactly one string value.
   const type = [...schema.shape.type.values][0]!
-  
+
   const fields = Object.entries(schema.shape)
     .filter(([name]) => name !== 'type')
     .map(([name, field]) => {
@@ -46,7 +46,9 @@ export const actionOptions = ActionSchema.options.map((schema) => {
         semanticKind !== undefined &&
         (typeof semanticKind !== 'string' || semanticKind.length === 0)
       ) {
-        throw new Error(`Invariant error: Invalid field kind for ${type}.${name}`)
+        throw new Error(
+          `Invariant error: Invalid field kind for ${type}.${name}`,
+        )
       }
 
       return {

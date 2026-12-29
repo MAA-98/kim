@@ -11,11 +11,12 @@ import { createServer } from 'node:http'
 
 import { ActionSchema } from '@kim/shared'
 import type { Action } from '@kim/shared'
+import type { Store } from '@kim/funtime'
 
 import { prepareKimSocketDirectory } from './local-transport/socket.js'
-import type { Runtime } from '../../application/server-runtime/runtime.js'
 import type { State } from '../../domain/server/state.js'
-import type { createEffectAdapter } from './effect-adapter.js'
+import type { createEffectAdapter } from '../../application/effect-adapter.js'
+import type { createSessionEventStream } from './session-event-stream.js'
 
 /**
  * Starts Kim's local HTTP server on the supplied Unix-domain socket.
@@ -33,12 +34,14 @@ import type { createEffectAdapter } from './effect-adapter.js'
  * @param socketPath - Absolute path on which the server will listen.
  * @param runtime - Runtime that dispatches actions.
  * @param effectAdapter - The adapter used by the runtime to enqueue effects.
+ * @param sessionEventStream
  * @throws If directory preparation or listener setup fails synchronously.
  */
 export function startUnsecuredSocketServer(
   socketPath: string,
-  runtime: Runtime<State, Action>,
+  runtime: Store<State, Action>,
   effectAdapter: ReturnType<typeof createEffectAdapter>,
+  sessionEventStream: ReturnType<typeof createSessionEventStream>,
 ) {
   prepareKimSocketDirectory(socketPath)
 
@@ -46,6 +49,11 @@ export function startUnsecuredSocketServer(
     if (request.method === 'GET' && request.url === '/health') {
       response.writeHead(200, { 'Content-Type': 'application/json' })
       response.end(JSON.stringify({ status: 'ok' }))
+      return
+    }
+
+    if (request.method === 'GET' && request.url === '/events') {
+      sessionEventStream.connect(response)
       return
     }
 
@@ -98,7 +106,7 @@ export function startUnsecuredSocketServer(
           response.end('Invalid action')
           return
         }
-        
+
         const { dispatchResult, observed } = effectAdapter.observeDispatch(() =>
           runtime.syncDispatch(result.data),
         )
@@ -117,7 +125,9 @@ export function startUnsecuredSocketServer(
         const timeout = setTimeout(() => {
           if (!response.destroyed && !response.writableEnded) {
             response.writeHead(504)
-            response.end('Effect execution timed out, but effects not cancelled')
+            response.end(
+              'Effect execution timed out, but effects not cancelled',
+            )
           }
         }, 30_000)
 
@@ -183,6 +193,7 @@ export function startUnsecuredSocketServer(
       if (closing) return
       closing = true
 
+      sessionEventStream.close()
       // Stop accepting connections and wait for active requests to finish.
       // There is currently no shutdown timeout.
       server.close((error) => {
@@ -201,6 +212,6 @@ export function startUnsecuredSocketServer(
     process.once('SIGINT', () => shutdown(130))
     process.once('SIGTERM', () => shutdown(143))
   })
-  
+
   return server
 }

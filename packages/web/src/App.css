@@ -1,150 +1,150 @@
 .app-layout {
-    --border: #373737;
+  --border: #373737;
 
-    display: flex;
-    height: 100vh;
-    height: 100dvh;
-    min-height: 0;
-    overflow: hidden;
-    background: #1e1e1e;
-    color: #ececec;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: #1e1e1e;
+  color: #ececec;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
 .app-chat {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }
 
 .app-panel {
-    flex: 0 0 20rem;
-    min-width: 0;
-    overflow-y: auto;
-    border-left: 1px solid var(--border);
-    background: #1e1e1e;
+  flex: 0 0 20rem;
+  min-width: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: #1e1e1e;
 }
 
 .app-error {
-    margin: 0 1.25rem 1.25rem;
-    color: #ff9b9b;
-    font-size: 0.875rem;
+  margin: 0 1.25rem 1.25rem;
+  color: #ff9b9b;
+  font-size: 0.875rem;
 }
 
 .palette {
-    padding: 1.25rem;
+  padding: 1.25rem;
 }
 
 .palette h2 {
-    margin: 0 0 1.25rem;
-    font-size: 1.1rem;
+  margin: 0 0 1.25rem;
+  font-size: 1.1rem;
 }
 
 .palette-field {
-    display: grid;
-    gap: 0.5rem;
-    margin-bottom: 1rem;
-    color: #b8b8b8;
-    font-size: 0.875rem;
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  color: #b8b8b8;
+  font-size: 0.875rem;
 }
 
 .palette-field input {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    padding: 0.7rem 0.75rem;
-    border: 1px solid #505050;
-    border-radius: 0.5rem;
-    background: #252525;
-    color: #ececec;
-    font: inherit;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid #505050;
+  border-radius: 0.5rem;
+  background: #252525;
+  color: #ececec;
+  font: inherit;
 }
 
 .palette-field input::placeholder {
-    color: #929292;
+  color: #929292;
 }
 
 .palette-field input:focus-visible,
 .palette button:focus-visible {
-    outline: 2px solid #a9a9a9;
-    outline-offset: 2px;
+  outline: 2px solid #a9a9a9;
+  outline-offset: 2px;
 }
 
 .palette-actions {
-    display: grid;
-    gap: 0.5rem;
-    padding: 0;
-    list-style: none;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
 }
 
 .palette-actions button {
-    width: 100%;
-    padding: 0.7rem 0.75rem;
-    border: 1px solid transparent;
-    border-radius: 0.5rem;
-    background: transparent;
-    color: #ececec;
-    text-align: left;
-    font: inherit;
-    cursor: pointer;
+  width: 100%;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: #ececec;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
 }
 
 .palette-actions button:hover {
-    background: #2c2c2c;
+  background: #2c2c2c;
 }
 
-.palette-actions button[aria-pressed="true"] {
-    border-color: #505050;
-    background: #303030;
+.palette-actions button[aria-pressed='true'] {
+  border-color: #505050;
+  background: #303030;
 }
 
 .palette-form {
-    margin-top: 1.5rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--border);
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
 }
 
 .palette-form h3 {
-    margin: 0 0 1rem;
-    font-size: 1rem;
+  margin: 0 0 1rem;
+  font-size: 1rem;
 }
 
-.palette-form button[type="submit"] {
-    padding: 0.65rem 1rem;
-    border: 0;
-    border-radius: 0.5rem;
-    background: #ececec;
-    color: #171717;
-    font: inherit;
-    cursor: pointer;
+.palette-form button[type='submit'] {
+  padding: 0.65rem 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #ececec;
+  color: #171717;
+  font: inherit;
+  cursor: pointer;
 }
 
 .palette-form button:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-.palette-form [role="alert"] {
-    color: #ff9b9b;
-    font-size: 0.875rem;
+.palette-form [role='alert'] {
+  color: #ff9b9b;
+  font-size: 0.875rem;
 }
 
 @media (max-width: 700px) {
-    .app-layout {
-        flex-direction: column;
-        height: auto;
-        min-height: 100vh;
-        overflow: visible;
-    }
+  .app-layout {
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
 
-    .app-chat {
-        min-height: 70vh;
-    }
+  .app-chat {
+    min-height: 70vh;
+  }
 
-    .app-panel {
-        flex-basis: auto;
-        border-top: 1px solid var(--border);
-        border-left: 0;
-    }
+  .app-panel {
+    flex-basis: auto;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
 }

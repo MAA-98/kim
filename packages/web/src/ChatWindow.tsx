@@ -4,25 +4,10 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
   useLocalRuntime,
-  type ChatModelAdapter,
 } from '@assistant-ui/react'
 
+import { createSessionChatAdapter } from './session-chat-adapter'
 import './ChatWindow.css'
-
-// Temporary adapter: replace with a Kim session adapter when the server
-// supports chat. This does not send messages to the server.
-const model: ChatModelAdapter = {
-  async run() {
-    return {
-      content: [
-        {
-          type: 'text',
-          text: 'Chat is not connected to an agent yet.',
-        },
-      ],
-    }
-  },
-}
 
 const UserMessage = () => (
   <article className="chat-message chat-message-user">
@@ -38,15 +23,15 @@ const AssistantMessage = () => (
   </article>
 )
 
-export const ChatWindow = () => {
-  const runtime = useLocalRuntime(model)
+export const ChatWindow = ({ sessionId }: { sessionId: string }) => {
+  const runtime = useLocalRuntime(createSessionChatAdapter(sessionId))
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadPrimitive.Root className="chat">
         <header className="chat-header">
           <h1>Kim</h1>
-          <p>Local chat preview</p>
+          <p>Session: {sessionId}</p>
         </header>
 
         <ThreadPrimitive.Viewport className="chat-messages">

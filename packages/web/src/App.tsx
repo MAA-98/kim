@@ -6,15 +6,30 @@ import { CommandPalette } from './CommandPalette'
 import { createCommands } from './command-registry'
 
 function App() {
+  const [sessionId, setSessionId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  
+
   const commands = createCommands({
-    sendAction: (action) => {
+    sendAction: async (action) => {
       if (!window.kim) {
         throw new Error('The Kim window bridge is not available.')
       }
 
-      return window.kim.sendAction(action)
+      const response = await window.kim.sendAction(action)
+
+      if (action.type === 'create-new-session') {
+        const created = response.effects.find(
+          (effect) => effect.type === 'session-created',
+        )
+
+        if (!created) {
+          throw new Error('The server did not return a created session.')
+        }
+
+        setSessionId(created.sessionId)
+      }
+
+      return response
     },
     getWorkingDirectory: () => {
       if (!window.kim) {
@@ -24,11 +39,15 @@ function App() {
       return window.kim.chooseDirectory()
     },
   })
-  
+
   return (
     <div className="app-layout">
       <main className="app-chat">
-        <ChatWindow />
+        {sessionId ? (
+          <ChatWindow key={sessionId} sessionId={sessionId} />
+        ) : (
+          <p>Create a session to start chatting.</p>
+        )}
       </main>
 
       <aside className="app-panel" aria-label="Commands">

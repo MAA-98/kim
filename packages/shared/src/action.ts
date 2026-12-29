@@ -21,13 +21,24 @@ export const CreateNewSessionAction = z.strictObject({
   workingDirectory: DirectoryPath,
 })
 
-export type NewWindowAction = z.output<typeof OpenNewWindowAction>
-export type CreateSessionAction = z.output<typeof CreateNewSessionAction>
+export const StartPromptAction = z.strictObject({
+  type: z.literal('start-prompt'),
+  sessionId: z.string(),
+  runId: z.string().uuid(),
+  text: z.string().refine((text) => text.trim().length > 0, {
+    message: 'Prompt must not be empty',
+  }),
+})
+
+export type OpenNewWindowAction = z.output<typeof OpenNewWindowAction>
+export type CreateNewSessionAction = z.output<typeof CreateNewSessionAction>
+export type StartPromptAction = z.output<typeof StartPromptAction>
 
 // Action schemas must have a string literal property 'type'
 const actionSchemas = [
   OpenNewWindowAction,
   CreateNewSessionAction,
+  StartPromptAction,
 ] as const satisfies readonly {
   shape: { type: z.ZodLiteral<string> }
 }[]

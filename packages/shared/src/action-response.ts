@@ -8,6 +8,9 @@ export const EffectValueSchema = z.discriminatedUnion('type', [
     type: z.literal('session-created'),
     sessionId: z.string(),
   }),
+  z.object({
+    type: z.literal('prompt-started'),
+  }),
 ])
 
 export const ActionResponseSchema = z.object({

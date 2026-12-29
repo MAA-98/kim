@@ -12,7 +12,7 @@ export const openWindow = (socketPath: string): Promise<void> =>
       ['--enable-source-maps', windowModulePath, socketPath],
       { stdio: 'inherit' },
     )
-    
+
     child.once('spawn', resolve)
     child.once('error', reject)
   })

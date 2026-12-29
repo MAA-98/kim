@@ -1,6 +1,6 @@
 # Kim architecture
 
-Kim is a long-running AI service, providing web UI and controls for the Pi 
+Kim is a long-running AI service, providing web UI and controls for the Pi
 harness.
 
 ## Overview
@@ -56,7 +56,7 @@ current HTTP request to the server socket.
 
 ### Startup
 
-1. The server spawns the window process, passing the server socket path and 
+1. The server spawns the window process, passing the server socket path and
    requested window kind.
 2. The window process creates a native window.
 3. It resolves the web build relative to its compiled entry point and
