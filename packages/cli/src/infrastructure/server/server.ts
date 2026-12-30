@@ -9,13 +9,9 @@
  */
 import { createServer } from 'node:http'
 
-import { ActionSchema } from '@kim/shared'
-import type { Action } from '@kim/shared'
-import type { Store } from '@kim/funtime'
+import { apiContracts } from '@kim/shared'
 
 import { prepareKimSocketDirectory } from './local-transport/socket.js'
-import type { State } from '../../domain/server/state.js'
-import type { createEffectAdapter } from '../../application/effect-adapter.js'
 import type { createSessionEventStream } from './session-event-stream.js'
 
 /**
@@ -32,16 +28,18 @@ import type { createSessionEventStream } from './session-event-stream.js'
  * listening, SIGINT and SIGTERM initiate shutdown.
  *
  * @param socketPath - Absolute path on which the server will listen.
- * @param runtime - Runtime that dispatches actions.
- * @param effectAdapter - The adapter used by the runtime to enqueue effects.
  * @param sessionEventStream
+ * @param createSession
+ * @param openWindow
+ * @param startPrompt
  * @throws If directory preparation or listener setup fails synchronously.
  */
 export function startUnsecuredSocketServer(
   socketPath: string,
-  runtime: Store<State, Action>,
-  effectAdapter: ReturnType<typeof createEffectAdapter>,
   sessionEventStream: ReturnType<typeof createSessionEventStream>,
+  createSession: (workingDirectory: string) => Promise<string>,
+  openWindow: () => Promise<void>,
+  startPrompt: (sessionId: string, runId: string, text: string) => void,
 ) {
   prepareKimSocketDirectory(socketPath)
 
@@ -56,8 +54,54 @@ export function startUnsecuredSocketServer(
       sessionEventStream.connect(response)
       return
     }
+    
+    if (
+      request.method === apiContracts.openWindow.method &&
+      request.url === apiContracts.openWindow.path
+    ) {
+      const timeout = setTimeout(() => {
+        if (!response.destroyed && !response.writableEnded) {
+          response.writeHead(504)
+          response.end('Window creation timed out, but was not cancelled')
+        }
+      }, 30_000)
 
-    if (request.method === 'POST' && request.url === '/action') {
+      response.once('close', () => clearTimeout(timeout))
+
+      void (async () => {
+        try {
+          await openWindow()
+
+          const responseBody = apiContracts.openWindow.response.parse({
+            status: 'started',
+          })
+
+          if (response.destroyed || response.writableEnded) return
+
+          response.writeHead(apiContracts.openWindow.successStatus, {
+            'Content-Type': 'application/json',
+          })
+          response.end(JSON.stringify(responseBody))
+        } catch (error) {
+          console.error('Could not open window:', error)
+
+          if (!response.destroyed && !response.writableEnded) {
+            response.writeHead(500)
+            response.end('Could not open window')
+          }
+        } finally {
+          clearTimeout(timeout)
+        }
+      })()
+
+      return
+    }
+    
+    if (
+      request.method === 'POST' &&
+      (request.url === apiContracts.createSession.path ||
+        request.url === apiContracts.startPrompt.path)
+    ) {
       const chunks: Buffer[] = []
       let size = 0
       let tooLarge = false
@@ -78,7 +122,7 @@ export function startUnsecuredSocketServer(
       })
 
       request.on('error', (error) => {
-        console.error('Could not read action:', error)
+        console.error('Could not read request:', error)
 
         if (!response.destroyed && !response.writableEnded) {
           response.writeHead(400)
@@ -98,76 +142,84 @@ export function startUnsecuredSocketServer(
           response.end('Invalid JSON')
           return
         }
+        
+        if (request.url === apiContracts.createSession.path) {
+          const result = apiContracts.createSession.body.safeParse(body)
 
-        const result = ActionSchema.safeParse(body)
-
-        if (!result.success) {
-          response.writeHead(400)
-          response.end('Invalid action')
-          return
-        }
-
-        const { dispatchResult, observed } = effectAdapter.observeDispatch(() =>
-          runtime.syncDispatch(result.data),
-        )
-
-        if (!dispatchResult.ok) {
-          response.writeHead(409)
-          response.end('Dispatch already in progress')
-          return
-        } else if (dispatchResult.value === 'rejected') {
-          response.writeHead(422)
-          response.end('Action invalid for state')
-          return
-        }
-
-        // Bound how long this HTTP request waits. A timeout does not cancel effects.
-        const timeout = setTimeout(() => {
-          if (!response.destroyed && !response.writableEnded) {
-            response.writeHead(504)
-            response.end(
-              'Effect execution timed out, but effects not cancelled',
-            )
+          if (!result.success) {
+            response.writeHead(400)
+            response.end('Invalid session request')
+            return
           }
-        }, 30_000)
 
-        // Also release the timer if the client disconnects.
-        response.once('close', () => clearTimeout(timeout))
-
-        void observed.then(
-          (pairs) => {
-            clearTimeout(timeout)
-            // If response already given
-            if (response.destroyed || response.writableEnded) return
-
-            const values = []
-
-            for (const { result } of pairs) {
-              // Does not distinguish failures by effects
-              if (!result.ok) {
-                console.error('Effect execution failed:', result.error)
-                response.writeHead(500)
-                response.end('Effect execution failed')
-                return
-              }
-
-              values.push(result.value)
-            }
-
-            response.writeHead(200, { 'Content-Type': 'application/json' })
-            response.end(JSON.stringify({ effects: values }))
-          },
-          (error: unknown) => {
-            // Defensive fallback if the adapter's batch promise rejects.
-            clearTimeout(timeout)
-            console.error('Could not collect effect results:', error)
-
+          const timeout = setTimeout(() => {
             if (!response.destroyed && !response.writableEnded) {
-              response.writeHead(500)
-              response.end('Could not collect effect results')
+              response.writeHead(504)
+              response.end('Session creation timed out, but was not cancelled')
             }
-          },
-        )
+          }, 30_000)
+
+          response.once('close', () => clearTimeout(timeout))
+
+          void (async () => {
+            try {
+              const sessionId = await createSession(
+                result.data.workingDirectory,
+              )
+              const responseBody = apiContracts.createSession.response.parse({
+                sessionId,
+              })
+
+              if (response.destroyed || response.writableEnded) return
+
+              response.writeHead(apiContracts.createSession.successStatus, {
+                'Content-Type': 'application/json',
+              })
+              response.end(JSON.stringify(responseBody))
+            } catch (error) {
+              console.error('Could not create session:', error)
+
+              if (!response.destroyed && !response.writableEnded) {
+                response.writeHead(500)
+                response.end('Could not create session')
+              }
+            } finally {
+              clearTimeout(timeout)
+            }
+          })()
+
+          return
+        }
+
+        if (request.url === apiContracts.startPrompt.path) {
+          const result = apiContracts.startPrompt.body.safeParse(body)
+
+          if (!result.success) {
+            response.writeHead(400)
+            response.end('Invalid prompt request')
+            return
+          }
+
+          try {
+            const { sessionId, runId, text } = result.data
+            startPrompt(sessionId, runId, text)
+
+            const responseBody = apiContracts.startPrompt.response.parse({
+              status: 'accepted',
+            })
+
+            response.writeHead(apiContracts.startPrompt.successStatus, {
+              'Content-Type': 'application/json',
+            })
+            response.end(JSON.stringify(responseBody))
+          } catch (error) {
+            console.error('Could not start prompt:', error)
+            response.writeHead(500)
+            response.end('Could not start prompt')
+          }
+
+          return
+        }
       })
 
       return

@@ -4,15 +4,10 @@ import { homedir } from 'node:os'
 
 import { Command } from 'commander'
 
-import { createStore } from '@kim/funtime'
-
 import { startUnsecuredSocketServer } from './infrastructure/server/server.js'
-import { reducer } from './domain/server/reducer.js'
-import { initialState } from './domain/server/state.js'
-import { createEffectAdapter } from './application/effect-adapter.js'
-import { createEffectExecutor } from './infrastructure/server/executor/create-effect-executor.js'
 import { createSessionRegistry } from './infrastructure/server/executor/create-session.js'
 import { createSessionEventStream } from './infrastructure/server/session-event-stream.js'
+import { openWindow } from './infrastructure/server/executor/open-window.js'
 
 // -----------------------------------------------------------------------------
 // Paths
@@ -26,38 +21,6 @@ export const kimSocketPath = join(runtimeDirectory, 'server.sock')
 // -----------------------------------------------------------------------------
 const sessionEventStream = createSessionEventStream()
 const sessionRegistry = createSessionRegistry(sessionEventStream.publish)
-const effectExecutor = createEffectExecutor({
-  socketPath: kimSocketPath,
-  createSession: sessionRegistry.createSession,
-  startPrompt: sessionRegistry.startPrompt,
-})
-const effectAdapter = createEffectAdapter(effectExecutor, (effect, result) => {
-  if (
-    effect.type !== 'create-new-session' ||
-    !result.ok ||
-    result.value.type !== 'session-created'
-  ) {
-    return
-  }
-
-  const dispatchResult = runtime.syncDispatch({
-    type: 'session-created',
-    sessionId: result.value.sessionId,
-    workingDirectory: effect.workingDirectory,
-  })
-
-  if (!dispatchResult.ok || dispatchResult.value !== 'accepted') {
-    throw new Error('Could not record the created session in server state')
-  }
-})
-const runtime = createStore(
-  initialState,
-  reducer,
-  effectAdapter.enqueueEffects,
-  (error) => {
-    console.error('Server runtime programming error:', error)
-  },
-)
 
 const program = new Command()
 
@@ -70,9 +33,10 @@ program
   .action(() => {
     const server = startUnsecuredSocketServer(
       kimSocketPath,
-      runtime,
-      effectAdapter,
       sessionEventStream,
+      sessionRegistry.createSession,
+      () => openWindow(kimSocketPath),
+      sessionRegistry.startPrompt,
     )
 
     server.once('close', () => {

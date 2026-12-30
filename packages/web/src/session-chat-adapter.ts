@@ -84,35 +84,19 @@ export const createSessionChatAdapter = (
       if (abortSignal.aborted) throw new Error('Chat display was interrupted.')
       if (streamClosed)
         throw new Error('The session event stream disconnected.')
-
-      // Events may arrive before this action's response.
-      void bridge
-        .sendAction({ type: 'start-prompt', sessionId, runId, text })
-        .then(
-          (response) => {
-            if (
-              response.effects.some(
-                (effect) => effect.type === 'prompt-started',
-              )
-            ) {
-              push({ type: 'action-accepted' })
-            } else {
-              push({
-                type: 'local-error',
-                message: 'The server did not start the prompt.',
-              })
-            }
-          },
-          (error: unknown) => {
-            push({
-              type: 'local-error',
-              message:
-                error instanceof Error
-                  ? error.message
-                  : 'Prompt request failed.',
-            })
-          },
-        )
+      
+      void bridge.startPrompt({ sessionId, runId, text }).then(
+        () => {
+          push({ type: 'action-accepted' })
+        },
+        (error: unknown) => {
+          push({
+            type: 'local-error',
+            message:
+              error instanceof Error ? error.message : 'Prompt request failed.',
+          })
+        },
+      )
 
       let accepted = false
       let finished = false

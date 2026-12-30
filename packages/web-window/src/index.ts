@@ -9,11 +9,11 @@ import { randomUUID } from 'node:crypto'
 import { Application } from '@webviewjs/webview'
 
 import {
-  type ActionResponse,
-  ActionResponseSchema,
   SessionEventSchema,
+  apiContracts
 } from '@kim/shared'
 
+import { createJsonApiFunction } from './create-json-api-function.js'
 import { createStaticAssetHandler } from './create-static-asset-handler.js'
 
 const app = new Application()
@@ -53,6 +53,12 @@ const socketPath = process.argv[2]
 if (!socketPath) {
   throw new Error('Missing Kim socket path')
 }
+
+
+const createSession = createJsonApiFunction(
+  socketPath,
+  apiContracts.createSession,
+)
 
 // --------------------------------------------------------------
 // Connect to React static assets
@@ -198,6 +204,9 @@ const startSessionEvents = (): Promise<boolean> => {
   return ready
 }
 
+const openWindow = createJsonApiFunction(socketPath, apiContracts.openWindow)
+const startPrompt = createJsonApiFunction(socketPath, apiContracts.startPrompt)
+
 webview.expose('kim', {
   status: () => 'Connected to Kim’s window process.',
   serverHealth() {
@@ -236,64 +245,12 @@ webview.expose('kim', {
       req.end()
     })
   },
-  // WindowJS bridge forwards requests without validation
-  sendAction(action: unknown) {
-    return new Promise<ActionResponse>((resolve, reject) => {
-      const body = JSON.stringify(action)
-
-      if (body === undefined) {
-        reject(new Error('Action cannot be serialized'))
-        return
-      }
-
-      const req = request(
-        {
-          socketPath,
-          path: '/action',
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Content-Length': Buffer.byteLength(body),
-          },
-          signal: AbortSignal.timeout(35_000),
-        },
-        (response) => {
-          const status = response.statusCode ?? 0
-          let responseBody = ''
-
-          response.setEncoding('utf8')
-          response.on('data', (chunk: string) => {
-            responseBody += chunk
-          })
-          response.on('error', reject)
-          response.on('close', () => {
-            if (!response.complete) {
-              reject(new Error('Kim server response closed prematurely'))
-            }
-          })
-
-          response.on('end', () => {
-            if (status < 200 || status >= 300) {
-              reject(new Error(`Kim server returned HTTP ${status}`))
-              return
-            }
-
-            try {
-              resolve(ActionResponseSchema.parse(JSON.parse(responseBody)))
-            } catch (error) {
-              reject(error)
-            }
-          })
-        },
-      )
-
-      req.on('error', reject)
-      req.end(body)
-    })
-  },
   chooseDirectory,
   startSessionEvents,
   newRunId: () => randomUUID(),
+  createSession,
+  openWindow,
+  startPrompt
 })
 
 app.run()

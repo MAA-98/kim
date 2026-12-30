@@ -5,25 +5,52 @@ harness.
 
 ## Overview
 
-```text
-CLI: kim start
-      |
-      v
-local Kim server <------Unix-domain socket------> local HTTP client, e.g. curl
-      |
-      | spawn child processes
-      v
-Window process
-  - WebviewJS native window
-  - serves built React assets
-  - exposes a bridge to page code
-      |
-      v
-React application
+```mermaid
+flowchart LR
+    cli(["kim start"])
+
+    subgraph serverProcess["CLI process"]
+        server["Unix socket HTTP server"]
+        registry["Session registry"]
+        pi["Pi"]
+
+        server --> registry
+        registry -->|"SDK"| pi
+    end
+
+    subgraph windowProcess["Window host process"]
+        host["WebviewJS window host"]
+    end
+
+    page["React application<br/>(webview)"]
+
+    cli -.->|"starts"| serverProcess
+    server -.->|"spawns"| windowProcess
+
+    host <-->|"requests and SSE"| server
+    page -->|"window.kim bridge"| host
+    host -->|"forwards events"| page
 ```
 
-The server and each window run in separate processes. The server launches
-windows using the current Node executable and passes arguments.
+The server and each window run in separate processes.
+
+`kim start` starts the server in the CLI process. The server listens for HTTP
+requests on the Unix-domain socket at `~/.kim-runtime/server.sock`.
+
+The server creates window-host processes on request. Each window host loads the
+React application and bridges selected operations between the webview and the
+server.
+
+The socket directory provides a local filesystem boundary. The server does not
+authenticate or authorize individual client processes.
+
+
+
+
+
+
+
+
 
 ## Window architecture
 
@@ -74,7 +101,7 @@ it. Chat and providers commands can currently open the same page.
 
 ### Asset loading
 
-The `app:` protocol handler reads files from `packages/web/dist`. It accepts
+The `app:` protocol handler reads files from `../packages/web/dist`. It accepts
 `GET` requests for `app://localhost`, maps `/` to `index.html`, checks that
 resolved paths are inside the asset directory, and supplies content types.
 

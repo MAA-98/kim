@@ -10,26 +10,12 @@ function App() {
   const [error, setError] = useState<string | null>(null)
 
   const commands = createCommands({
-    sendAction: async (action) => {
+    openWindow: () => {
       if (!window.kim) {
         throw new Error('The Kim window bridge is not available.')
       }
 
-      const response = await window.kim.sendAction(action)
-
-      if (action.type === 'create-new-session') {
-        const created = response.effects.find(
-          (effect) => effect.type === 'session-created',
-        )
-
-        if (!created) {
-          throw new Error('The server did not return a created session.')
-        }
-
-        setSessionId(created.sessionId)
-      }
-
-      return response
+      return window.kim.openWindow()
     },
     getWorkingDirectory: () => {
       if (!window.kim) {
@@ -38,6 +24,14 @@ function App() {
 
       return window.kim.chooseDirectory()
     },
+    createSession: (body) => {
+      if (!window.kim) {
+        throw new Error('The Kim window bridge is not available.')
+      }
+
+      return window.kim.createSession(body)
+    },
+    onSessionCreated: setSessionId,
   })
 
   return (

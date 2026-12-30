@@ -1,9 +1,5 @@
 import { z } from 'zod'
 
-export const OpenNewWindowAction = z.strictObject({
-  type: z.literal('open-new-window'),
-})
-
 /**
  * An absolute macOS directory path.
  *
@@ -16,11 +12,6 @@ export const DirectoryPath = z
 
 export type DirectoryPath = z.output<typeof DirectoryPath>
 
-export const CreateNewSessionAction = z.strictObject({
-  type: z.literal('create-new-session'),
-  workingDirectory: DirectoryPath,
-})
-
 export const StartPromptAction = z.strictObject({
   type: z.literal('start-prompt'),
   sessionId: z.string(),
@@ -30,14 +21,10 @@ export const StartPromptAction = z.strictObject({
   }),
 })
 
-export type OpenNewWindowAction = z.output<typeof OpenNewWindowAction>
-export type CreateNewSessionAction = z.output<typeof CreateNewSessionAction>
 export type StartPromptAction = z.output<typeof StartPromptAction>
 
 // Action schemas must have a string literal property 'type'
 const actionSchemas = [
-  OpenNewWindowAction,
-  CreateNewSessionAction,
   StartPromptAction,
 ] as const satisfies readonly {
   shape: { type: z.ZodLiteral<string> }

@@ -1,4 +1,9 @@
-import { ActionSchema, type Action, type ActionResponse } from '@kim/shared'
+import {
+  apiContracts,
+  type CreateSessionRequest,
+  type CreateSessionResponse,
+  type OpenWindowResponse,
+} from '@kim/shared'
 
 export type Command = {
   readonly id: string
@@ -8,20 +13,26 @@ export type Command = {
 }
 
 type CommandDependencies = {
-  readonly sendAction: (action: Action) => Promise<ActionResponse>
+  readonly openWindow: () => Promise<OpenWindowResponse>
   readonly getWorkingDirectory: () => Promise<string | null>
+  readonly createSession: (
+    body: CreateSessionRequest,
+  ) => Promise<CreateSessionResponse>
+  readonly onSessionCreated: (sessionId: string) => void
 }
 
 export const createCommands = ({
-  sendAction,
+  openWindow,
   getWorkingDirectory,
+  createSession,
+  onSessionCreated,
 }: CommandDependencies): readonly Command[] => [
   {
     id: 'open-new-window',
     name: 'Open new window',
     description: 'Open another Kim window.',
     run: async () => {
-      await sendAction({ type: 'open-new-window' })
+      await openWindow()
     },
   },
   {
@@ -32,23 +43,11 @@ export const createCommands = ({
       const workingDirectory = await getWorkingDirectory()
       if (workingDirectory === null) return
 
-      const action = ActionSchema.parse({
-        type: 'create-new-session',
-        workingDirectory,
-      })
+      const body = { workingDirectory }
+      apiContracts.createSession.body.parse(body)
 
-      const response = await sendAction(action)
-      const created = response.effects.find(
-        (effect) => effect.type === 'session-created',
-      )
-
-      if (!created) {
-        throw new Error('Session creation did not return a session ID')
-      }
-
-      console.log(created.sessionId)
-
-      // Later: load the session contents using created.sessionId.
+      const { sessionId } = await createSession(body)
+      onSessionCreated(sessionId)
     },
   },
 ]
