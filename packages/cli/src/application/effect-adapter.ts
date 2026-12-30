@@ -1,11 +1,12 @@
 import type { Effect } from '../domain/server/effect.js'
-import type { DispatchResult } from '@kim/funtime'
+import type { DispatchResult, Result } from '@kim/funtime'
 import type {
   EffectExecutor,
-  ExecutionResult,
 } from '../domain/server/effect-executor.js'
+import type { ExecutionEvent } from '@kim/shared'
 
-/** An effect paired with the result of executing it. */
+type ExecutionResult = Result<ExecutionEvent, unknown>
+
 type EffectPair = {
   readonly effect: Effect
   readonly result: ExecutionResult
@@ -23,7 +24,10 @@ type Capture = {
  */
 export const createEffectAdapter = (
   executeEffect: EffectExecutor,
-  onEffectResult: (effect: Effect, result: ExecutionResult) => void,
+  onEffectResult: (
+    effect: Effect,
+    result: ExecutionResult,
+  ) => void,
 ) => {
   // The end of the work scheduled so far. Initially, there is no work to
   // wait for, so this promise is already fulfilled and returns `void`.

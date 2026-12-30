@@ -1,18 +1,13 @@
 import type { Effect } from './effect.js'
-import type { EffectValue } from '@kim/shared'
+import type { ExecutionEvent } from '@kim/shared'
+import type { Result } from  '@kim/funtime'
 
 /**
- * The outcome of executing one effect.
- *
- * A successful result describes what completed. An error is kept as unknown
- * because JavaScript allows any value to be thrown.
+ * Executes an effect and returns an event describing the outcome.
+ * 
+ * An error is kept as unknown because JavaScript allows any value to be thrown.
+ * An error doesn’t necessarily mean nothing happened: an effect could fail
+ * after performing part of its work.
  */
-export type ExecutionResult =
-  | {
-      readonly ok: true
-      readonly value: EffectValue
-    }
-  | { readonly ok: false; readonly error: unknown }
-
-/** Executes one effect and returns its outcome. */
-export type EffectExecutor = (effect: Effect) => Promise<ExecutionResult>
+export type EffectExecutor = (effect: Effect) =>
+  Promise<Result<ExecutionEvent, unknown>>
