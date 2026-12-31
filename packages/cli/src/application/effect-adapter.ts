@@ -1,8 +1,8 @@
-import type { Effect } from '../domain/server/effect.js'
+import type { Effect } from '../domain/effect.js'
 import type { DispatchResult, Result } from '@kim/funtime'
 import type {
   EffectExecutor,
-} from '../domain/server/effect-executor.js'
+} from '../domain/effect-executor.js'
 import type { ExecutionEvent } from '@kim/shared'
 
 type ExecutionResult = Result<ExecutionEvent, unknown>

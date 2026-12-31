@@ -1,6 +1,7 @@
 import type { ServerResponse } from 'node:http'
 import type { SessionEvent } from '@kim/shared'
 
+// TODO: Move to Express
 export const createSessionEventStream = () => {
   const clients = new Set<ServerResponse>()
   let closed = false

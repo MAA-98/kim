@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "paths": {
+      "@kim/funtime": ["./packages/funtime/src/index.ts"],
+      "@kim/shared": ["./packages/shared/src/index.ts"],
+      "@kim/web-window/window": ["./packages/web-window/src/index.ts"]
+    }
+  }
+}

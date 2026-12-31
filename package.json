@@ -12,10 +12,14 @@
     "build:cli": "pnpm --filter @kim/cli run build",
     "build:web": "pnpm --filter @kim/web run build",
     "lint": "eslint .",
-    "dev": "pnpm --filter @kim/web run dev"
+    "dev": "pnpm --filter @kim/web run dev",
+    "deps:check": "depcruise --validate .dependency-cruiser.cjs packages",
+    "deps:svg": "depcruise --config .dependency-cruiser.cjs packages --output-type dot | dot -T svg > dependency-graph.svg",
+    "loc": "./scripts/count-lines.zsh"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "dependency-cruiser": "18.9.1",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",

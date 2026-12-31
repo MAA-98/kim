@@ -1,4 +1,4 @@
-import type { EffectExecutor } from '../../../domain/server/effect-executor.js'
+import type { EffectExecutor } from '../../domain/effect-executor.js'
 
 export const createEffectExecutor =
   ({

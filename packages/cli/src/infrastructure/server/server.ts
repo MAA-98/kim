@@ -9,10 +9,14 @@
  */
 import { createServer } from 'node:http'
 
+import express, { type ErrorRequestHandler } from 'express'
+
 import { apiContracts } from '@kim/shared'
 
-import { prepareKimSocketDirectory } from './local-transport/socket.js'
+import { prepareKimSocketPath } from './prepare-socket-path.js'
 import type { createSessionEventStream } from './session-event-stream.js'
+import type { JsonApiHandlers } from '../../application/json-api-handlers.js'
+import { createJsonApiRouter } from './create-json-api-router.js'
 
 /**
  * Starts Kim's local HTTP server on the supplied Unix-domain socket.
@@ -26,208 +30,66 @@ import type { createSessionEventStream } from './session-event-stream.js'
  * This function returns before the server is necessarily listening.
  * Server errors are logged and set the process exit code to 1. Once
  * listening, SIGINT and SIGTERM initiate shutdown.
- *
- * @param socketPath - Absolute path on which the server will listen.
- * @param sessionEventStream
- * @param createSession
- * @param openWindow
- * @param startPrompt
- * @throws If directory preparation or listener setup fails synchronously.
  */
 export function startUnsecuredSocketServer(
   socketPath: string,
   sessionEventStream: ReturnType<typeof createSessionEventStream>,
-  createSession: (workingDirectory: string) => Promise<string>,
-  openWindow: () => Promise<void>,
-  startPrompt: (sessionId: string, runId: string, text: string) => void,
+  handlers: JsonApiHandlers,
 ) {
-  prepareKimSocketDirectory(socketPath)
+  prepareKimSocketPath(socketPath)
+  
+  const app = express()
 
-  const server = createServer((request, response) => {
-    if (request.method === 'GET' && request.url === '/health') {
-      response.writeHead(200, { 'Content-Type': 'application/json' })
-      response.end(JSON.stringify({ status: 'ok' }))
-      return
-    }
-
-    if (request.method === 'GET' && request.url === '/events') {
-      sessionEventStream.connect(response)
-      return
-    }
-    
-    if (
-      request.method === apiContracts.openWindow.method &&
-      request.url === apiContracts.openWindow.path
-    ) {
-      const timeout = setTimeout(() => {
-        if (!response.destroyed && !response.writableEnded) {
-          response.writeHead(504)
-          response.end('Window creation timed out, but was not cancelled')
-        }
-      }, 30_000)
-
-      response.once('close', () => clearTimeout(timeout))
-
-      void (async () => {
-        try {
-          await openWindow()
-
-          const responseBody = apiContracts.openWindow.response.parse({
-            status: 'started',
-          })
-
-          if (response.destroyed || response.writableEnded) return
-
-          response.writeHead(apiContracts.openWindow.successStatus, {
-            'Content-Type': 'application/json',
-          })
-          response.end(JSON.stringify(responseBody))
-        } catch (error) {
-          console.error('Could not open window:', error)
-
-          if (!response.destroyed && !response.writableEnded) {
-            response.writeHead(500)
-            response.end('Could not open window')
-          }
-        } finally {
-          clearTimeout(timeout)
-        }
-      })()
-
-      return
-    }
-    
-    if (
-      request.method === 'POST' &&
-      (request.url === apiContracts.createSession.path ||
-        request.url === apiContracts.startPrompt.path)
-    ) {
-      const chunks: Buffer[] = []
-      let size = 0
-      let tooLarge = false
-
-      request.on('data', (chunk: Buffer) => {
-        if (tooLarge) return
-
-        size += chunk.length
-
-        if (size > 64 * 1024) {
-          tooLarge = true
-          response.writeHead(413)
-          response.end()
-          return
-        }
-
-        chunks.push(chunk)
-      })
-
-      request.on('error', (error) => {
-        console.error('Could not read request:', error)
-
-        if (!response.destroyed && !response.writableEnded) {
-          response.writeHead(400)
-          response.end()
-        }
-      })
-
-      request.on('end', () => {
-        if (tooLarge || response.destroyed || response.writableEnded) return
-
-        let body: unknown
-
-        try {
-          body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-        } catch {
-          response.writeHead(400)
-          response.end('Invalid JSON')
-          return
-        }
-        
-        if (request.url === apiContracts.createSession.path) {
-          const result = apiContracts.createSession.body.safeParse(body)
-
-          if (!result.success) {
-            response.writeHead(400)
-            response.end('Invalid session request')
-            return
-          }
-
-          const timeout = setTimeout(() => {
-            if (!response.destroyed && !response.writableEnded) {
-              response.writeHead(504)
-              response.end('Session creation timed out, but was not cancelled')
-            }
-          }, 30_000)
-
-          response.once('close', () => clearTimeout(timeout))
-
-          void (async () => {
-            try {
-              const sessionId = await createSession(
-                result.data.workingDirectory,
-              )
-              const responseBody = apiContracts.createSession.response.parse({
-                sessionId,
-              })
-
-              if (response.destroyed || response.writableEnded) return
-
-              response.writeHead(apiContracts.createSession.successStatus, {
-                'Content-Type': 'application/json',
-              })
-              response.end(JSON.stringify(responseBody))
-            } catch (error) {
-              console.error('Could not create session:', error)
-
-              if (!response.destroyed && !response.writableEnded) {
-                response.writeHead(500)
-                response.end('Could not create session')
-              }
-            } finally {
-              clearTimeout(timeout)
-            }
-          })()
-
-          return
-        }
-
-        if (request.url === apiContracts.startPrompt.path) {
-          const result = apiContracts.startPrompt.body.safeParse(body)
-
-          if (!result.success) {
-            response.writeHead(400)
-            response.end('Invalid prompt request')
-            return
-          }
-
-          try {
-            const { sessionId, runId, text } = result.data
-            startPrompt(sessionId, runId, text)
-
-            const responseBody = apiContracts.startPrompt.response.parse({
-              status: 'accepted',
-            })
-
-            response.writeHead(apiContracts.startPrompt.successStatus, {
-              'Content-Type': 'application/json',
-            })
-            response.end(JSON.stringify(responseBody))
-          } catch (error) {
-            console.error('Could not start prompt:', error)
-            response.writeHead(500)
-            response.end('Could not start prompt')
-          }
-
-          return
-        }
-      })
-
-      return
-    }
-
-    response.writeHead(404)
-    response.end()
+  app.get(apiContracts.events.path, (_request, response) => {
+    sessionEventStream.connect(response)
   })
+
+  app.use(createJsonApiRouter(handlers))
+
+  app.use((_request, response) => {
+    response.status(404).end()
+  })
+
+  const errorHandler: ErrorRequestHandler = (
+    error: unknown,
+    _request,
+    response,
+    next,
+  ) => {
+    if (response.headersSent) {
+      next(error)
+      return
+    }
+
+    if (response.destroyed || response.writableEnded) return
+
+    const type =
+      typeof error === 'object' && error !== null && 'type' in error
+        ? error.type
+        : undefined
+
+    if (type === 'entity.parse.failed') {
+      response.status(400).send('Invalid JSON')
+      return
+    }
+
+    if (type === 'entity.too.large') {
+      response.status(413).end()
+      return
+    }
+
+    if (type === 'encoding.unsupported' || type === 'charset.unsupported') {
+      response.status(415).send('Unsupported request encoding')
+      return
+    }
+
+    console.error('Could not handle request:', error)
+    response.status(500).send('Could not handle request')
+  }
+
+  app.use(errorHandler)
+
+  const server = createServer(app)
 
   // Record listener errors without forcing the process to exit immediately.
   server.on('error', (error) => {

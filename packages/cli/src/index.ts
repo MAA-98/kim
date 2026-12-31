@@ -5,9 +5,10 @@ import { homedir } from 'node:os'
 import { Command } from 'commander'
 
 import { startUnsecuredSocketServer } from './infrastructure/server/server.js'
-import { createSessionRegistry } from './infrastructure/server/executor/create-session.js'
+import { createSessionRegistry } from './infrastructure/executor/create-session.js'
 import { createSessionEventStream } from './infrastructure/server/session-event-stream.js'
-import { openWindow } from './infrastructure/server/executor/open-window.js'
+import { openWindow } from './infrastructure/executor/open-window.js'
+import { createJsonApiHandlers } from './application/create-json-api-handlers.js'
 
 // -----------------------------------------------------------------------------
 // Paths
@@ -21,6 +22,11 @@ export const kimSocketPath = join(runtimeDirectory, 'server.sock')
 // -----------------------------------------------------------------------------
 const sessionEventStream = createSessionEventStream()
 const sessionRegistry = createSessionRegistry(sessionEventStream.publish)
+const handlers = createJsonApiHandlers({
+  createSession: sessionRegistry.createSession,
+  openWindow: () => openWindow(kimSocketPath),
+  startPrompt: sessionRegistry.startPrompt,
+})
 
 const program = new Command()
 
@@ -34,9 +40,7 @@ program
     const server = startUnsecuredSocketServer(
       kimSocketPath,
       sessionEventStream,
-      sessionRegistry.createSession,
-      () => openWindow(kimSocketPath),
-      sessionRegistry.startPrompt,
+      handlers,
     )
 
     server.once('close', () => {

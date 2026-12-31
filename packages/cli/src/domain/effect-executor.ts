@@ -1,6 +1,6 @@
 import type { Effect } from './effect.js'
 import type { ExecutionEvent } from '@kim/shared'
-import type { Result } from  '@kim/funtime'
+import type { Result } from '@kim/funtime'
 
 /**
  * Executes an effect and returns an event describing the outcome.

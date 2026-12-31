@@ -1,17 +1,32 @@
+/**
+ * Contracts for Kim's local HTTP server API.
+ *
+ * Each contract describes a route and its successful response. JSON
+ * contracts may also define a request body; event-stream contracts define
+ * the shape of individual events.
+ *
+ * The contracts are shared by the server and window-side client. They
+ * describe the transport boundary, not the implementation of each operation.
+ * Error responses are not yet modeled here.
+ *
+ * @module
+ */
 import { z } from 'zod'
 
-import { DirectoryPath } from '../action.js'
+import { DirectoryPath } from '../directory-path.js'
 import { SessionEventSchema } from '../session-event.js'
 
+export type JsonApiContract = {
+  readonly kind: 'json'
+  readonly method: 'GET' | 'POST'
+  readonly path: `/${string}`
+  readonly successStatus: number
+  readonly body?: z.ZodType
+  readonly response: z.ZodType
+}
+
 type ApiContract =
-  | {
-      readonly kind: 'json'
-      readonly method: 'GET' | 'POST'
-      readonly path: `/${string}`
-      readonly successStatus: number
-      readonly body?: z.ZodType
-      readonly response: z.ZodType
-    }
+  | JsonApiContract
   | {
       readonly kind: 'event-stream'
       readonly method: 'GET'
@@ -61,7 +76,7 @@ export const apiContracts = {
     successStatus: 202,
     body: z.strictObject({
       sessionId: z.string(),
-      runId: z.string().uuid(),
+      runId: z.uuid(),
       text: z.string().refine((text) => text.trim().length > 0, {
         message: 'Prompt must not be empty',
       }),
@@ -80,10 +95,7 @@ export const apiContracts = {
   },
 } as const satisfies Record<string, ApiContract>
 
-export type JsonApiContract = Extract<
-  (typeof apiContracts)[keyof typeof apiContracts],
-  { kind: 'json' }
->
+export type ApiContracts = typeof apiContracts
 
 export type JsonApiFunction<Contract extends JsonApiContract> =
   Contract extends { body: infer Body extends z.ZodType }
