@@ -5,21 +5,76 @@ import {
   ThreadPrimitive,
   useLocalRuntime,
 } from '@assistant-ui/react'
+import type { ToolCallMessagePartComponent } from '@assistant-ui/react'
+import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown'
+import remarkGfm from 'remark-gfm'
 
 import { createSessionChatAdapter } from './session-chat-adapter'
 import './ChatWindow.css'
 
+const MarkdownText = () => <MarkdownTextPrimitive remarkPlugins={[remarkGfm]} />
+
 const UserMessage = () => (
   <article className="chat-message chat-message-user">
-    <strong>You</strong>
-    <MessagePrimitive.Content />
+    <details>
+      <summary>User</summary>
+      <MessagePrimitive.Content components={{ Text: MarkdownText }} />
+    </details>
   </article>
 )
 
+const AssistantText = () => (
+  <details>
+    <summary>Assistant</summary>
+    <MarkdownText />
+  </details>
+)
+
+const ToolCall: ToolCallMessagePartComponent = ({
+  toolName,
+  args,
+  result,
+  status,
+  isError,
+}) => {
+  const label =
+    status.type === 'incomplete'
+      ? 'Interrupted'
+      : result === undefined
+        ? 'Running…'
+        : isError
+          ? 'Failed'
+          : 'Completed'
+
+  const input = typeof args.input === 'string' ? args.input : '(No input)'
+
+  return (
+    <details className="chat-tool">
+      <summary>
+        {toolName} — {label}
+      </summary>
+
+      <strong>Input</strong>
+      <pre>{input}</pre>
+
+      {typeof result === 'string' && (
+        <>
+          <strong>Output</strong>
+          <pre>{result}</pre>
+        </>
+      )}
+    </details>
+  )
+}
+
 const AssistantMessage = () => (
   <article className="chat-message chat-message-assistant">
-    <strong>Kim</strong>
-    <MessagePrimitive.Content />
+    <MessagePrimitive.Content
+      components={{
+        Text: AssistantText,
+        tools: { Fallback: ToolCall },
+      }}
+    />
   </article>
 )
 
@@ -29,11 +84,6 @@ export const ChatWindow = ({ sessionId }: { sessionId: string }) => {
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadPrimitive.Root className="chat">
-        <header className="chat-header">
-          <h1>Kim</h1>
-          <p>Session: {sessionId}</p>
-        </header>
-
         <ThreadPrimitive.Viewport className="chat-messages">
           <ThreadPrimitive.Empty>
             <p className="chat-empty">Start a conversation with Kim.</p>

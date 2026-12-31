@@ -1,10 +1,10 @@
 # Kim
 
 Kim is a local server exposing AI services with a command-line entry point and
-native windows rendered using React and WebviewJS.
+native windows rendered using WebviewJS and React.
 
-The goal is to keep agent sessions in a long-running service while allowing
-windows to open, close, and eventually reattach to those sessions.
+The goal is to keep Pi agent sessions in a long-running service while allowing
+windows to open, close, and reattach to those sessions.
 
 ## Requirements
 
@@ -20,13 +20,7 @@ pnpm install
 pnpm run build
 ```
 
-The build produces:
-
-- `packages/cli/dist/` — the compiled Kim CLI and server
-- `packages/web-window/dist/` — the compiled WebviewJS window host
-- `packages/web/dist/` — the static React application
-
-The CLI resolves the window host through its `@kim/web-window` dependency.
+In the workspace, the CLI resolves the window host via `@kim/web-window`.
 The window host resolves the web build relative to its compiled entry point.
 
 ## Run Kim
@@ -41,12 +35,14 @@ In another terminal, request a window:
 
 ```zsh
 curl --unix-socket "$HOME/.kim-runtime/server.sock" \
-  -i -X POST http://localhost/open-new-window
+  -i -X POST http://localhost/windows
 ```
 
 A successful response means the window process was started; it does not
-guarantee that the page loaded successfully. Currently, both window kinds may
-show the same page.
+guarantee that the page loaded successfully. In the window, use **Open new
+session** to select a working directory and start chatting. Closing the
+window does not close the server-owned session, but there is no way to
+reattach to it from a new window yet.
 
 Stop the foreground server with `Ctrl-C`.
 
@@ -59,10 +55,11 @@ curl --unix-socket "$HOME/.kim-runtime/server.sock" \
   -i http://localhost/health
 ```
 
-Lint and rebuild:
+Lint, check dependency boundaries, and rebuild:
 
 ```zsh
 pnpm run lint
+pnpm run deps:check
 pnpm run build
 ```
 
@@ -76,23 +73,5 @@ The built WebviewJS window does **not** use this server; it loads the static
 build instead. A page opened directly in a browser also won't have the Kim
 window host's bridge.
 
-## Architecture
-
-The workspace contains three packages:
-
-- **`packages/cli`:** contains the CLI, server, and command executor. The
-  server accepts local HTTP requests over a Unix-domain socket and starts
-  window processes.
-- **`packages/web-window`:** hosts WebviewJS windows, serves the built React
-  assets, and provides a bridge between React and the server.
-- **`packages/web`:** contains the React app that renders the window's
-  interface.
-
-The socket is local, but Kim does not yet provide separate authentication
-between processes running as the same user.
-
-## Current status
-
-The server can launch windows that load the static React build. Agent session
-management, chat interaction, provider configuration, and reattachment are
-still in development.
+See the [architecture overview](docs/arch.md) and the
+[CLI and local API reference](packages/cli/README.md).

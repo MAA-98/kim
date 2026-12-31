@@ -6,6 +6,18 @@ type QueueItem =
   | { type: 'action-accepted' }
   | { type: 'local-error'; message: string }
 
+type DisplayPart =
+  | { type: 'text'; text: string }
+  | {
+      type: 'tool-call'
+      toolCallId: string
+      toolName: string
+      args: { input: string }
+      argsText: string
+      result?: string
+      isError?: boolean
+    }
+
 export const createSessionChatAdapter = (
   sessionId: string,
 ): ChatModelAdapter => ({
@@ -100,13 +112,10 @@ export const createSessionChatAdapter = (
 
       let accepted = false
       let finished = false
-      let completedText = ''
-      let currentText = ''
+      let parts: DisplayPart[] = []
+      let currentTextIndex: number | undefined
       let lastStopReason: string | undefined
-
-      const displayText = () =>
-        [completedText, currentText].filter(Boolean).join('\n\n')
-
+      
       while (!accepted || !finished) {
         const item = await next()
 
@@ -114,24 +123,74 @@ export const createSessionChatAdapter = (
           case 'action-accepted':
             accepted = true
             break
-
-          case 'assistant-text-delta':
-            currentText += item.delta
-            yield { content: [{ type: 'text', text: displayText() }] }
-            break
-
-          case 'assistant-message-completed':
-            lastStopReason = item.stopReason
-            currentText = ''
-
-            // A failed attempt may be followed by an automatic retry.
-            if (item.stopReason !== 'error' && item.stopReason !== 'aborted') {
-              completedText = [completedText, item.text]
-                .filter(Boolean)
-                .join('\n\n')
+          
+          case 'assistant-text-delta': {
+            if (currentTextIndex === undefined) {
+              currentTextIndex = parts.length
+              parts = [...parts, { type: 'text', text: '' }]
             }
-
-            yield { content: [{ type: 'text', text: displayText() }] }
+            
+            const index = currentTextIndex
+            
+            parts = parts.map((part, partIndex) =>
+              partIndex === index && part.type === 'text'
+                ? { ...part, text: part.text + item.delta }
+                : part,
+            )
+            
+            yield { content: parts }
+            break
+          }
+          
+          case 'assistant-message-completed': {
+            lastStopReason = item.stopReason
+            
+            // A failed attempt may be followed by an automatic retry.
+            const successful =
+              item.stopReason !== 'error' && item.stopReason !== 'aborted'
+            
+            if (currentTextIndex !== undefined) {
+              const index = currentTextIndex
+              
+              parts = successful
+                ? parts.map((part, partIndex) =>
+                  partIndex === index && part.type === 'text'
+                    ? { ...part, text: item.text }
+                    : part,
+                )
+                : parts.filter((_, partIndex) => partIndex !== index)
+            } else if (successful && item.text) {
+              parts = [...parts, { type: 'text', text: item.text }]
+            }
+            
+            currentTextIndex = undefined
+            yield { content: parts }
+            break
+          }
+          
+          case 'tool-started':
+            parts = [
+              ...parts,
+              {
+                type: 'tool-call',
+                toolCallId: item.toolCallId,
+                toolName: item.toolName,
+                args: { input: item.input },
+                argsText: JSON.stringify({ input: item.input }),
+              },
+            ]
+            
+            yield { content: parts }
+            break
+          
+          case 'tool-finished':
+            parts = parts.map((part) =>
+              part.type === 'tool-call' && part.toolCallId === item.toolCallId
+                ? { ...part, result: item.output, isError: item.isError }
+                : part,
+            )
+            
+            yield { content: parts }
             break
 
           case 'prompt-finished':

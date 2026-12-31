@@ -13,17 +13,6 @@ import { z } from 'zod'
 
 export const SessionEventSchema = z.discriminatedUnion('type', [
   z.object({
-    type: z.literal('assistant-text-delta'),
-    sessionId: z.string(),
-    runId: z.uuid(),
-    delta: z.string(),
-  }),
-  z.object({
-    type: z.literal('session-settled'),
-    sessionId: z.string(),
-    runId: z.uuid(),
-  }),
-  z.object({
     type: z.literal('prompt-finished'),
     sessionId: z.string(),
     runId: z.uuid(),
@@ -35,11 +24,38 @@ export const SessionEventSchema = z.discriminatedUnion('type', [
     message: z.string(),
   }),
   z.object({
+    type: z.literal('assistant-text-delta'),
+    sessionId: z.string(),
+    runId: z.uuid(),
+    delta: z.string(),
+  }),
+  z.object({
     type: z.literal('assistant-message-completed'),
     sessionId: z.string(),
     runId: z.uuid(),
     text: z.string(),
     stopReason: z.string(),
+  }),
+  z.object({
+    type: z.literal('tool-started'),
+    sessionId: z.string(),
+    runId: z.uuid(),
+    toolCallId: z.string(),
+    toolName: z.string(),
+    input: z.string(),
+  }),
+  z.object({
+    type: z.literal('tool-finished'),
+    sessionId: z.string(),
+    runId: z.uuid(),
+    toolCallId: z.string(),
+    isError: z.boolean(),
+    output: z.string(),
+  }),
+  z.object({
+    type: z.literal('session-settled'),
+    sessionId: z.string(),
+    runId: z.uuid(),
   }),
 ])
 

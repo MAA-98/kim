@@ -44,14 +44,6 @@ server.
 The socket directory provides a local filesystem boundary. The server does not
 authenticate or authorize individual client processes.
 
-
-
-
-
-
-
-
-
 ## Window architecture
 
 Each window is a separate Node process hosting one WebviewJS window.
@@ -78,13 +70,12 @@ The process has two roles:
 ```
 
 The React application runs inside the webview. The asset handler and bridge
-run in the window's Node process. The window host, not React, makes the
-current HTTP request to the server socket.
+run in the window's Node process. The window host, not React, makes HTTP
+requests to the server socket.
 
 ### Startup
 
-1. The server spawns the window process, passing the server socket path and
-   requested window kind.
+1. The server spawns the window process, passing the server socket path.
 2. The window process creates a native window.
 3. It resolves the web build relative to its compiled entry point and
    registers an `app:` protocol handler for those assets.
@@ -96,24 +87,24 @@ The executor reports success when the child process starts, not when the page
 finishes loading. Errors after process startup are therefore not reported as
 window-command failures.
 
-The executor passes a window kind, but the current window host does not use
-it. Chat and providers commands can currently open the same page.
-
 ### Asset loading
 
-The `app:` protocol handler reads files from `../packages/web/dist`. It accepts
-`GET` requests for `app://localhost`, maps `/` to `index.html`, checks that
-resolved paths are inside the asset directory, and supplies content types.
+The `app:` protocol handler serves `packages/web/dist/`, resolved relative to
+`packages/web-window/dist/`. It accepts `GET` requests for `app://localhost`,
+maps `/` to `index.html`, checks that resolved paths are inside the asset
+directory, and supplies content types.
 
 ### Window <-> Server Bridge
 
-The host currently exposes two operations to page code:
+The host exposes selected operations through `window.kim`: bridge status,
+server health, opening another window, choosing a working directory,
+creating a session, generating a run ID, submitting a prompt, and starting
+an event subscription. A working bridge does not necessarily mean the
+server is running.
 
-- `status`: reports that the window process is available.
-- `serverHealth`: requests `/health` from the server over the Unix socket.
-
-The health request has a timeout. Bridge availability and server health are
-separate: a working bridge does not necessarily mean the server is running.
+The host subscribes to `/events` and forwards parsed events into the page.
+The chat adapter filters them by session and run IDs. This is a live stream;
+missed events cannot be replayed. See the [local API reference](../packages/cli/README.md).
 
 The webview restricts navigation to `app://localhost` and rejects new-window
 requests. This helps limit which pages can access the bridge. Any script
@@ -122,9 +113,10 @@ the bridge's capabilities.
 
 ### Ownership
 
-The window owns presentation and window-local UI state. It is not intended to
-own long-running agent sessions. The server is intended to own those sessions
-so that a window can close and another can later reattach.
+The server owns Pi sessions in an in-memory registry and allows one active
+prompt per session. Closing a window does not dispose of the session. The
+window owns presentation and keeps its selected session ID in local UI state.
 
-Reattachment and session ownership are design goals; they are not implemented
-yet.
+There is no session picker, transcript reload, or event replay yet, so a new
+window cannot reattach to an existing session. Reattaching across server
+restarts is a separate goal from reattaching after closing a window.

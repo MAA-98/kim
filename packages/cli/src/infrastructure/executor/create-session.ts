@@ -3,6 +3,51 @@ import type { SessionEvent } from '@kim/shared'
 
 type Session = Awaited<ReturnType<typeof createAgentSession>>['session']
 
+const maxToolDetailLength = 2_000
+
+const limitToolDetail = (text: string): string =>
+  text.length > maxToolDetailLength
+    ? `${text.slice(0, maxToolDetailLength)}\n… (truncated)`
+    : text
+
+const formatToolInput = (input: unknown): string => {
+  try {
+    return limitToolDetail(JSON.stringify(input, null, 2) ?? '(No input)')
+  } catch {
+    return '(Could not display input)'
+  }
+}
+
+const formatToolOutput = (result: unknown): string => {
+  if (
+    typeof result !== 'object' ||
+    result === null ||
+    !('content' in result) ||
+    !Array.isArray(result.content)
+  ) {
+    return '(No displayable output)'
+  }
+
+  const text = result.content
+    .map((part: unknown) => {
+      if (
+        typeof part === 'object' &&
+        part !== null &&
+        'type' in part &&
+        part.type === 'text' &&
+        'text' in part &&
+        typeof part.text === 'string'
+      ) {
+        return part.text
+      }
+
+      return '(Non-text output omitted)'
+    })
+    .join('\n')
+
+  return limitToolDetail(text || '(No output)')
+}
+
 export const createSessionRegistry = (
   publish: (event: SessionEvent) => void,
 ) => {
@@ -67,6 +112,24 @@ export const createSessionRegistry = (
                 .map((part) => part.text)
                 .join(''),
               stopReason: event.message.stopReason,
+            })
+          } else if (event.type === 'tool_execution_start') {
+            publish({
+              type: 'tool-started',
+              sessionId,
+              runId,
+              toolCallId: event.toolCallId,
+              toolName: event.toolName,
+              input: formatToolInput(event.args),
+            })
+          } else if (event.type === 'tool_execution_end') {
+            publish({
+              type: 'tool-finished',
+              sessionId,
+              runId,
+              toolCallId: event.toolCallId,
+              isError: event.isError,
+              output: formatToolOutput(event.result),
             })
           }
         } catch (error) {
