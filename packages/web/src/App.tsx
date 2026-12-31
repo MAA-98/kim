@@ -6,9 +6,9 @@ import { CommandPalette } from './CommandPalette'
 import { createCommands } from './command-registry'
 
 function App() {
-  const [sessionId, setSessionId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  
   const commands = createCommands({
     openWindow: () => {
       if (!window.kim) {
