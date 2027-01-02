@@ -7,7 +7,6 @@ type JsonHandlerKey = keyof JsonApiHandlers
 
 // Preserve the existing route-specific timeout behavior.
 const timeoutMessages: Partial<Record<JsonHandlerKey, string>> = {
-  openWindow: 'Window creation timed out, but was not cancelled',
   createSession: 'Session creation timed out, but was not cancelled',
 }
 

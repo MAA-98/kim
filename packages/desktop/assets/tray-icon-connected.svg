@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path fill="#000" d="M4.5 3h3v18h-3z"/>
+    <path
+            fill="#000"
+            transform="translate(-3.25 0)"
+            d="M17.2 3h3.6l-7.2 9 7.2 9h-3.6L10 12z"
+    />
+</svg>

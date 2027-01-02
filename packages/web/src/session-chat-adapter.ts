@@ -1,5 +1,6 @@
 import type { ChatModelAdapter } from '@assistant-ui/react'
-import { SessionEventSchema, type SessionEvent } from '@kim/shared'
+import type { SessionEvent } from '@kim/shared'
+import type { SessionChatClient } from './domain/kim-client'
 
 type QueueItem =
   | SessionEvent
@@ -20,10 +21,9 @@ type DisplayPart =
 
 export const createSessionChatAdapter = (
   sessionId: string,
+  kimClient: SessionChatClient,
 ): ChatModelAdapter => ({
   async *run({ messages, abortSignal }) {
-    const bridge = window.kim
-    if (!bridge) throw new Error('The Kim window bridge is not available.')
 
     const message = messages[messages.length - 1]
     if (!message || message.role !== 'user') {
@@ -36,8 +36,8 @@ export const createSessionChatAdapter = (
       .join('')
 
     if (!text.trim()) throw new Error('Prompt must not be empty.')
-
-    const runId = await bridge.newRunId()
+    
+    const runId = await kimClient.newRunId()
     const queue: QueueItem[] = []
     let wake: (() => void) | undefined
     let streamClosed = false
@@ -57,18 +57,10 @@ export const createSessionChatAdapter = (
 
       return queue.shift()!
     }
-
-    const onSessionEvent = (event: Event): void => {
-      const parsed = SessionEventSchema.safeParse(
-        (event as CustomEvent<unknown>).detail,
-      )
-
-      if (
-        parsed.success &&
-        parsed.data.sessionId === sessionId &&
-        parsed.data.runId === runId
-      ) {
-        push(parsed.data)
+    
+    const onSessionEvent = (event: SessionEvent): void => {
+      if (event.sessionId === sessionId && event.runId === runId) {
+        push(event)
       }
     }
 
@@ -83,21 +75,22 @@ export const createSessionChatAdapter = (
     const onAbort = (): void => {
       push({ type: 'local-error', message: 'Chat display was interrupted.' })
     }
-
-    window.addEventListener('kim:session-event', onSessionEvent)
-    window.addEventListener('kim:session-stream-closed', onStreamClosed)
+    
+    const unsubscribeSessionEvent = kimClient.onSessionEvent(onSessionEvent)
+    const unsubscribeStreamClosed =
+      kimClient.onSessionStreamClosed(onStreamClosed)
     abortSignal.addEventListener('abort', onAbort)
 
     try {
       if (abortSignal.aborted) throw new Error('Chat display was interrupted.')
-
-      await bridge.startSessionEvents()
+      
+      await kimClient.startSessionEvents()
 
       if (abortSignal.aborted) throw new Error('Chat display was interrupted.')
       if (streamClosed)
         throw new Error('The session event stream disconnected.')
       
-      void bridge.startPrompt({ sessionId, runId, text }).then(
+      void kimClient.startPrompt({ sessionId, runId, text }).then(
         () => {
           push({ type: 'action-accepted' })
         },
@@ -115,7 +108,7 @@ export const createSessionChatAdapter = (
       let parts: DisplayPart[] = []
       let currentTextIndex: number | undefined
       let lastStopReason: string | undefined
-      
+
       while (!accepted || !finished) {
         const item = await next()
 
@@ -123,51 +116,51 @@ export const createSessionChatAdapter = (
           case 'action-accepted':
             accepted = true
             break
-          
+
           case 'assistant-text-delta': {
             if (currentTextIndex === undefined) {
               currentTextIndex = parts.length
               parts = [...parts, { type: 'text', text: '' }]
             }
-            
+
             const index = currentTextIndex
-            
+
             parts = parts.map((part, partIndex) =>
               partIndex === index && part.type === 'text'
                 ? { ...part, text: part.text + item.delta }
                 : part,
             )
-            
+
             yield { content: parts }
             break
           }
-          
+
           case 'assistant-message-completed': {
             lastStopReason = item.stopReason
-            
+
             // A failed attempt may be followed by an automatic retry.
             const successful =
               item.stopReason !== 'error' && item.stopReason !== 'aborted'
-            
+
             if (currentTextIndex !== undefined) {
               const index = currentTextIndex
-              
+
               parts = successful
                 ? parts.map((part, partIndex) =>
-                  partIndex === index && part.type === 'text'
-                    ? { ...part, text: item.text }
-                    : part,
-                )
+                    partIndex === index && part.type === 'text'
+                      ? { ...part, text: item.text }
+                      : part,
+                  )
                 : parts.filter((_, partIndex) => partIndex !== index)
             } else if (successful && item.text) {
               parts = [...parts, { type: 'text', text: item.text }]
             }
-            
+
             currentTextIndex = undefined
             yield { content: parts }
             break
           }
-          
+
           case 'tool-started':
             parts = [
               ...parts,
@@ -179,17 +172,17 @@ export const createSessionChatAdapter = (
                 argsText: JSON.stringify({ input: item.input }),
               },
             ]
-            
+
             yield { content: parts }
             break
-          
+
           case 'tool-finished':
             parts = parts.map((part) =>
               part.type === 'tool-call' && part.toolCallId === item.toolCallId
                 ? { ...part, result: item.output, isError: item.isError }
                 : part,
             )
-            
+
             yield { content: parts }
             break
 
@@ -213,8 +206,8 @@ export const createSessionChatAdapter = (
         throw new Error('The assistant could not complete its response.')
       }
     } finally {
-      window.removeEventListener('kim:session-event', onSessionEvent)
-      window.removeEventListener('kim:session-stream-closed', onStreamClosed)
+      unsubscribeSessionEvent()
+      unsubscribeStreamClosed()
       abortSignal.removeEventListener('abort', onAbort)
     }
   },

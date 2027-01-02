@@ -1,36 +1,22 @@
 import { useState } from 'react'
 
+import type { createElectrobunSessionClient } from './infrastructure/electrobun-session-client'
 import './App.css'
 import { ChatWindow } from './ChatWindow'
 import { CommandPalette } from './CommandPalette'
-import { createCommands } from './command-registry'
+import { createCommands } from './application/command-registry.ts'
 
-function App() {
+function App({
+  kimClient,
+}: {
+  kimClient: ReturnType<typeof createElectrobunSessionClient>
+}) {
   const [error, setError] = useState<string | null>(null)
   const [sessionId, setSessionId] = useState<string | null>(null)
   
   const commands = createCommands({
-    openWindow: () => {
-      if (!window.kim) {
-        throw new Error('The Kim window bridge is not available.')
-      }
-
-      return window.kim.openWindow()
-    },
-    getWorkingDirectory: () => {
-      if (!window.kim) {
-        throw new Error('The Kim window bridge is not available.')
-      }
-
-      return window.kim.chooseDirectory()
-    },
-    createSession: (body) => {
-      if (!window.kim) {
-        throw new Error('The Kim window bridge is not available.')
-      }
-
-      return window.kim.createSession(body)
-    },
+    getWorkingDirectory: kimClient.chooseDirectory,
+    createSession: kimClient.createSession,
     onSessionCreated: setSessionId,
   })
 
@@ -38,7 +24,11 @@ function App() {
     <div className="app-layout">
       <main className="app-chat">
         {sessionId ? (
-          <ChatWindow key={sessionId} sessionId={sessionId} />
+          <ChatWindow
+            key={sessionId}
+            sessionId={sessionId}
+            kimClient={kimClient}
+          />
         ) : (
           <p>Create a session to start chatting.</p>
         )}

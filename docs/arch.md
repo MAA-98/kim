@@ -1,7 +1,7 @@
 # Kim architecture
 
-Kim is a long-running AI service, providing web UI and controls for the Pi
-harness.
+Kim is a long-running AI service with an Electrobun desktop app providing
+controls and a React UI for the Pi harness.
 
 ## Overview
 
@@ -9,7 +9,7 @@ harness.
 flowchart LR
     cli(["kim start"])
 
-    subgraph serverProcess["CLI process"]
+    subgraph serverProcess["Server process"]
         server["Unix socket HTTP server"]
         registry["Session registry"]
         pi["Pi"]
@@ -18,105 +18,95 @@ flowchart LR
         registry -->|"SDK"| pi
     end
 
-    subgraph windowProcess["Window host process"]
-        host["WebviewJS window host"]
+    subgraph desktop["Electrobun desktop app"]
+        host["Bun main process"]
+        page["React application<br/>(webview)"]
+
+        page <-->|"Electrobun RPC"| host
     end
 
-    page["React application<br/>(webview)"]
-
-    cli -.->|"starts"| serverProcess
-    server -.->|"spawns"| windowProcess
-
-    host <-->|"requests and SSE"| server
-    page -->|"window.kim bridge"| host
-    host -->|"forwards events"| page
+    cli -.->|"starts"| server
+    host -.->|"starts if needed"| server
+    host <-->|"HTTP requests and SSE"| server
 ```
 
-The server and each window run in separate processes.
+`kim start` starts the server in the CLI process. The Electrobun app can also
+start the server as a detached process, or connect to a server that is
+already running.
 
-`kim start` starts the server in the CLI process. The server listens for HTTP
-requests on the Unix-domain socket at `~/.kim-runtime/server.sock`.
+The server listens for HTTP requests on the Unix-domain socket at
+`~/.kim-runtime/server.sock`. Access depends on the socket and directory
+permissions; the server does not authenticate or authorize individual client
+processes.
 
-The server creates window-host processes on request. Each window host loads the
-React application and bridges selected operations between the webview and the
-server.
+## Desktop architecture
 
-The socket directory provides a local filesystem boundary. The server does not
-authenticate or authorize individual client processes.
+The desktop app has two main parts:
 
-## Window architecture
+- The **Bun main process** creates the native window and menu-bar item,
+  manages server startup, and connects to the server.
+- The **React application** runs in the webview and communicates with the main
+  process through Electrobun RPC.
 
-Each window is a separate Node process hosting one WebviewJS window.
-The process has two roles:
-
-- Load the built React application into the webview.
-- Provide selected native operations to the application through a bridge.
-
-### Window's Node process:
-
-```text
-┌──────────────────────────────────────────────────────────────┐
-│                                                              │
-│  React application ── app: requests ──> static asset handler │
-│         │                                    │               │
-│         │ bridge calls                       v               │
-│         v                              packages/web/dist     │
-│  Window host                                                 │
-│         │                                                    │
-└─────────┼────────────────────────────────────────────────────┘
-          │ HTTP over Unix-domain socket
-          v
-      Kim server
-```
-
-The React application runs inside the webview. The asset handler and bridge
-run in the window's Node process. The window host, not React, makes HTTP
-requests to the server socket.
+The React application does not access the Unix socket directly. The desktop
+main process makes HTTP requests to the server and forwards session events to
+React.
 
 ### Startup
 
-1. The server spawns the window process, passing the server socket path.
-2. The window process creates a native window.
-3. It resolves the web build relative to its compiled entry point and
-   registers an `app:` protocol handler for those assets.
-4. It creates a webview loading `app://localhost/index.html` and exposes the
-   bridge.
-5. It runs the WebviewJS application.
+1. The desktop app creates its menu-bar item and checks the server's health.
+2. If a server responds, the app uses it. Otherwise, it starts the Node CLI as
+   a detached process and waits for a successful health check.
+3. The app creates the window and loads the built React application.
+4. Server-dependent RPC operations wait for the startup check to complete.
 
-The executor reports success when the child process starts, not when the page
-finishes loading. Errors after process startup are therefore not reported as
-window-command failures.
+The menu reports **startup status**. It is not yet a continuous indication
+of server health.
+
+The server can outlive the desktop app. Detached startup does not provide
+automatic restart after a crash or a system restart.
 
 ### Asset loading
 
-The `app:` protocol handler serves `packages/web/dist/`, resolved relative to
-`packages/web-window/dist/`. It accepts `GET` requests for `app://localhost`,
-maps `/` to `index.html`, checks that resolved paths are inside the asset
-directory, and supplies content types.
+The React application is built in `packages/web/dist/` and staged in
+`packages/desktop/web-dist/`. Electrobun copies the staged files into the app,
+and the window loads them through `views://mainview/index.html`.
 
-### Window <-> Server Bridge
+The desktop window loads this static build, not the Vite development server.
+A page opened directly in a browser does not have the Electrobun connection
+needed for desktop operations.
 
-The host exposes selected operations through `window.kim`: bridge status,
-server health, opening another window, choosing a working directory,
-creating a session, generating a run ID, submitting a prompt, and starting
-an event subscription. A working bridge does not necessarily mean the
-server is running.
+### React-to-desktop communication
 
-The host subscribes to `/events` and forwards parsed events into the page.
-The chat adapter filters them by session and run IDs. This is a live stream;
-missed events cannot be replayed. See the [local API reference](../packages/cli/README.md).
+React uses Electrobun RPC to request operations from the desktop main process:
 
-The webview restricts navigation to `app://localhost` and rejects new-window
-requests. This helps limit which pages can access the bridge. Any script
-running in the application page should still be treated as having access to
-the bridge's capabilities.
+- Choose a working directory using a native dialog.
+- Create a session.
+- Generate a run ID.
+- Start a prompt.
+- Start the session-event stream.
 
-### Ownership
+Session creation and prompt requests are forwarded to the server over HTTP.
+Generating a run ID and choosing a directory are handled by the desktop app.
+
+The main process subscribes to the server's `/events` stream, validates
+received events, and forwards them to React as RPC messages. The chat adapter
+filters events by session and run IDs. This is a live stream; missed events
+cannot be replayed. See the [local API reference](../packages/cli/README.md).
+
+The window is configured with navigation rules intended to limit navigation to
+the bundled view. Those rules should be verified in the packaged app. Any
+script running in the application page should be treated as having access to
+the RPC capabilities exposed to it.
+
+## Ownership and lifetime
 
 The server owns Pi sessions in an in-memory registry and allows one active
-prompt per session. Closing a window does not dispose of the session. The
-window owns presentation and keeps its selected session ID in local UI state.
+prompt per session. Closing the window closes its event-stream connection,
+but does not dispose of server-owned sessions or stop the server.
 
-There is no session picker, transcript reload, or event replay yet, so a new
-window cannot reattach to an existing session. Reattaching across server
-restarts is a separate goal from reattaching after closing a window.
+The React application owns presentation state, including the currently
+selected session ID. There is no session picker, transcript reload, or event
+replay yet, so reopening the app cannot reattach to an existing session.
+Reattaching after a server restart is a separate goal from reattaching after
+closing the app.

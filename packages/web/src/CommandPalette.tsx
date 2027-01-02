@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Command } from './command-registry'
+import type { Command } from './application/command-registry.ts'
 
 type CommandPaletteProps = {
   commands: readonly Command[]

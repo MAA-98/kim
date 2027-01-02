@@ -9,6 +9,7 @@ import type { ToolCallMessagePartComponent } from '@assistant-ui/react'
 import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown'
 import remarkGfm from 'remark-gfm'
 
+import type { SessionChatClient } from './domain/kim-client'
 import { createSessionChatAdapter } from './session-chat-adapter'
 import './ChatWindow.css'
 
@@ -78,8 +79,16 @@ const AssistantMessage = () => (
   </article>
 )
 
-export const ChatWindow = ({ sessionId }: { sessionId: string }) => {
-  const runtime = useLocalRuntime(createSessionChatAdapter(sessionId))
+export const ChatWindow = ({
+  sessionId,
+  kimClient,
+}: {
+  sessionId: string
+  kimClient: SessionChatClient
+}) => {
+  const runtime = useLocalRuntime(
+    createSessionChatAdapter(sessionId, kimClient),
+  )
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>

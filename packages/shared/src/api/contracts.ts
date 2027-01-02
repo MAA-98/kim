@@ -46,16 +46,6 @@ export const apiContracts = {
     }),
   },
 
-  openWindow: {
-    kind: 'json',
-    method: 'POST',
-    path: '/windows',
-    successStatus: 200,
-    response: z.strictObject({
-      status: z.literal('started'),
-    }),
-  },
-
   createSession: {
     kind: 'json',
     method: 'POST',
@@ -101,10 +91,6 @@ export type JsonApiFunction<Contract extends JsonApiContract> =
   Contract extends { body: infer Body extends z.ZodType }
     ? (body: z.input<Body>) => Promise<z.output<Contract['response']>>
     : () => Promise<z.output<Contract['response']>>
-
-export type OpenWindowResponse = z.output<
-  typeof apiContracts.openWindow.response
->
 
 export type CreateSessionRequest = z.input<
   typeof apiContracts.createSession.body
